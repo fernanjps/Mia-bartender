@@ -1,32 +1,32 @@
 {
   "ingredientes_conectados": [
     "Refresco de toronja (Witi)",
-    "Jugo de lim\u00f3n",
+    "Jugo de limón",
     "Tequila",
     "Licor de naranja"
   ],
   "bombas": {
     "pump_1": {
       "ingrediente": "Refresco de toronja (Witi)",
-      "cm": 9,
+      "cm": 19,
       "disponible": true,
       "ml_restantes": 500
     },
     "pump_2": {
-      "ingrediente": "Jugo de lim\u00f3n",
-      "cm": 13,
+      "ingrediente": "Jugo de limón",
+      "cm": 30,
       "disponible": true,
       "ml_restantes": 350
     },
     "pump_3": {
       "ingrediente": "Tequila",
-      "cm": 20,
+      "cm": 44,
       "disponible": true,
       "ml_restantes": 750
     },
     "pump_4": {
       "ingrediente": "Licor de naranja",
-      "cm": 27,
+      "cm": 55,
       "disponible": true,
       "ml_restantes": 400
     }
@@ -39,18 +39,18 @@
       "ingredientes_necesarios": [
         {
           "ingrediente": "Tequila",
-          "cantidad_ml": 15,
-          "cm": 20
+          "cantidad_ml": 45,
+          "cm": 44
         },
         {
           "ingrediente": "Refresco de toronja (Witi)",
-          "cantidad_ml": 15,
-          "cm": 9
+          "cantidad_ml": 120,
+          "cm": 19
         },
         {
-          "ingrediente": "Jugo de lim\u00f3n",
+          "ingrediente": "Jugo de limón",
           "cantidad_ml": 15,
-          "cm": 13
+          "cm": 30
         }
       ]
     },
@@ -61,23 +61,23 @@
       "ingredientes_necesarios": [
         {
           "ingrediente": "Tequila",
-          "cantidad_ml": 15,
-          "cm": 20
+          "cantidad_ml": 50,
+          "cm": 44
         },
         {
           "ingrediente": "Licor de naranja",
-          "cantidad_ml": 15,
-          "cm": 27
+          "cantidad_ml": 25,
+          "cm": 55
         },
         {
-          "ingrediente": "Jugo de lim\u00f3n",
-          "cantidad_ml": 15,
-          "cm": 13
+          "ingrediente": "Jugo de limón",
+          "cantidad_ml": 20,
+          "cm": 30
         },
         {
           "ingrediente": "Refresco de toronja (Witi)",
-          "cantidad_ml": 20,
-          "cm": 9
+          "cantidad_ml": 45,
+          "cm": 19
         }
       ]
     },
@@ -88,18 +88,18 @@
       "ingredientes_necesarios": [
         {
           "ingrediente": "Tequila",
-          "cantidad_ml": 15,
-          "cm": 20
+          "cantidad_ml": 50,
+          "cm": 44
         },
         {
-          "ingrediente": "Jugo de lim\u00f3n",
-          "cantidad_ml": 15,
-          "cm": 13
+          "ingrediente": "Jugo de limón",
+          "cantidad_ml": 25,
+          "cm": 30
         },
         {
           "ingrediente": "Licor de naranja",
-          "cantidad_ml": 15,
-          "cm": 27
+          "cantidad_ml": 25,
+          "cm": 55
         }
       ]
     },
@@ -110,23 +110,18 @@
       "ingredientes_necesarios": [
         {
           "ingrediente": "Tequila",
-          "cantidad_ml": 15,
-          "cm": 20
+          "cantidad_ml": 40,
+          "cm": 44
         },
         {
           "ingrediente": "Refresco de toronja (Witi)",
-          "cantidad_ml": 15,
-          "cm": 9
+          "cantidad_ml": 120,
+          "cm": 19
         },
         {
           "ingrediente": "Licor de naranja",
-          "cantidad_ml": 20,
-          "cm": 27
-        },
-        {
-          "ingrediente": "Jugo de lim\u00f3n",
-          "cantidad_ml": 10,
-          "cm": 13
+          "cantidad_ml": 30,
+          "cm": 55
         }
       ]
     }

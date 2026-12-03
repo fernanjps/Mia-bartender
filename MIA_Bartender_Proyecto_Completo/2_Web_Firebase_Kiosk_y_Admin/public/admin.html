@@ -1,0 +1,1421 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>MIA Admin | Laboratorio de Calibración & Menú</title>
+    <link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@500;700;900&family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    
+    <!-- Firebase SDK (Compat) -->
+    <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-app-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-database-compat.js"></script>
+
+    <style>
+        :root {
+            --bg-deep: #050508;
+            --bg-card: #0b1122;
+            --bg-card-hover: #101932;
+            --cyan-neon: #00f0ff;
+            --emerald-neon: #00ff88;
+            --amber-neon: #ffea00;
+            --magenta-neon: #ff00bb;
+            --red-neon: #ff0055;
+            --text-dim: #94a3b8;
+            --text-bright: #ffffff;
+            --border-glow: rgba(0, 240, 255, 0.22);
+        }
+
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+            -webkit-tap-highlight-color: transparent;
+        }
+
+        body {
+            background-color: var(--bg-deep);
+            color: var(--text-bright);
+            font-family: 'Inter', sans-serif;
+            min-height: 100vh;
+            padding-bottom: 50px;
+            overflow-x: hidden;
+            background-image: 
+                radial-gradient(circle at 15% 15%, rgba(0, 240, 255, 0.08) 0%, transparent 40%),
+                radial-gradient(circle at 85% 85%, rgba(255, 0, 187, 0.06) 0%, transparent 40%);
+        }
+
+        /* Header Bar */
+        .top-navbar {
+            background: rgba(11, 17, 34, 0.95);
+            backdrop-filter: blur(12px);
+            border-bottom: 1px solid var(--border-glow);
+            padding: 12px 18px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            position: sticky;
+            top: 0;
+            z-index: 1000;
+        }
+
+        .brand-container {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+
+        .brand-logo {
+            font-family: 'Orbitron', sans-serif;
+            font-size: 1.15rem;
+            font-weight: 900;
+            letter-spacing: 1.5px;
+            color: var(--cyan-neon);
+            text-shadow: 0 0 10px rgba(0, 240, 255, 0.4);
+        }
+
+        .brand-tag {
+            font-size: 0.65rem;
+            background: rgba(0, 240, 255, 0.12);
+            color: var(--cyan-neon);
+            padding: 3px 7px;
+            border-radius: 4px;
+            border: 1px solid rgba(0, 240, 255, 0.3);
+            font-family: 'Orbitron', sans-serif;
+            text-transform: uppercase;
+        }
+
+        .header-actions {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+
+        .btn-view-kiosk {
+            background: transparent;
+            border: 1px solid var(--border-glow);
+            color: var(--cyan-neon);
+            padding: 7px 12px;
+            border-radius: 8px;
+            font-size: 0.8rem;
+            cursor: pointer;
+            text-decoration: none;
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            transition: all 0.2s;
+        }
+
+        .btn-view-kiosk:hover {
+            background: rgba(0, 240, 255, 0.15);
+        }
+
+        .btn-emergency {
+            background: rgba(255, 0, 85, 0.15);
+            border: 1.5px solid var(--red-neon);
+            color: var(--red-neon);
+            padding: 7px 14px;
+            border-radius: 8px;
+            font-family: 'Orbitron', sans-serif;
+            font-size: 0.8rem;
+            font-weight: 700;
+            cursor: pointer;
+            box-shadow: 0 0 14px rgba(255, 0, 85, 0.35);
+            transition: all 0.2s;
+        }
+
+        .btn-emergency:active {
+            transform: scale(0.96);
+            background: var(--red-neon);
+            color: #fff;
+        }
+
+        /* Status & Telemetry Ribbon */
+        .telemetry-ribbon {
+            background: rgba(16, 25, 50, 0.7);
+            border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+            padding: 8px 18px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            flex-wrap: wrap;
+            gap: 10px;
+            font-size: 0.82rem;
+        }
+
+        .telemetry-item {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .status-dot {
+            width: 9px;
+            height: 9px;
+            border-radius: 50%;
+            background: #64748b;
+            transition: all 0.3s;
+        }
+
+        .status-dot.online {
+            background: var(--emerald-neon);
+            box-shadow: 0 0 10px var(--emerald-neon);
+        }
+
+        .status-dot.offline {
+            background: var(--red-neon);
+            box-shadow: 0 0 10px var(--red-neon);
+        }
+
+        .telemetry-action {
+            color: var(--cyan-neon);
+            font-weight: 500;
+        }
+
+        /* Main Container & Tabs */
+        .main-container {
+            max-width: 1000px;
+            margin: 0 auto;
+            padding: 16px 14px;
+        }
+
+        .tabs-nav {
+            display: flex;
+            background: rgba(11, 17, 34, 0.8);
+            border: 1px solid var(--border-glow);
+            border-radius: 12px;
+            padding: 4px;
+            margin-bottom: 20px;
+            gap: 4px;
+        }
+
+        .tab-btn {
+            flex: 1;
+            padding: 11px 12px;
+            border: none;
+            background: transparent;
+            color: var(--text-dim);
+            font-family: 'Orbitron', sans-serif;
+            font-size: 0.82rem;
+            font-weight: 600;
+            border-radius: 8px;
+            cursor: pointer;
+            transition: all 0.25s;
+            text-align: center;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            gap: 6px;
+        }
+
+        .tab-btn.active {
+            background: rgba(0, 240, 255, 0.15);
+            color: var(--cyan-neon);
+            border: 1px solid rgba(0, 240, 255, 0.35);
+            box-shadow: 0 0 12px rgba(0, 240, 255, 0.2);
+        }
+
+        .tab-content {
+            display: none;
+            animation: fadeIn 0.25s ease-in-out;
+        }
+
+        .tab-content.active {
+            display: block;
+        }
+
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(6px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+
+        /* Cards Layout */
+        .section-header {
+            margin-bottom: 16px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        .section-title {
+            font-family: 'Orbitron', sans-serif;
+            font-size: 1.1rem;
+            color: var(--cyan-neon);
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .section-desc {
+            color: var(--text-dim);
+            font-size: 0.82rem;
+            margin-top: 4px;
+        }
+
+        .grid-cards {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(290px, 1fr));
+            gap: 16px;
+            margin-bottom: 24px;
+        }
+
+        .pump-card {
+            background: var(--bg-card);
+            border: 1px solid var(--border-glow);
+            border-radius: 14px;
+            padding: 16px;
+            position: relative;
+            transition: all 0.25s;
+        }
+
+        .pump-card:hover {
+            border-color: rgba(0, 240, 255, 0.5);
+            background: var(--bg-card-hover);
+        }
+
+        .pump-card-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: flex-start;
+            margin-bottom: 12px;
+            padding-bottom: 8px;
+            border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+        }
+
+        .pump-badge {
+            font-family: 'Orbitron', sans-serif;
+            font-size: 0.75rem;
+            padding: 4px 8px;
+            border-radius: 6px;
+            background: rgba(0, 240, 255, 0.12);
+            color: var(--cyan-neon);
+            border: 1px solid rgba(0, 240, 255, 0.3);
+        }
+
+        .pump-pin-info {
+            font-size: 0.78rem;
+            color: var(--amber-neon);
+            font-family: 'Orbitron', sans-serif;
+        }
+
+        .pump-ingredient-name {
+            font-size: 1.05rem;
+            font-weight: 700;
+            color: var(--text-bright);
+            margin-bottom: 4px;
+        }
+
+        .pump-flow-stat {
+            font-size: 0.8rem;
+            color: var(--text-dim);
+            margin-bottom: 14px;
+        }
+
+        .pump-flow-stat b {
+            color: var(--emerald-neon);
+        }
+
+        /* Action Buttons */
+        .btn-group {
+            display: flex;
+            gap: 8px;
+            flex-wrap: wrap;
+            margin-bottom: 12px;
+        }
+
+        .btn-test {
+            flex: 1;
+            min-width: 65px;
+            background: rgba(255, 255, 255, 0.06);
+            border: 1px solid rgba(255, 255, 255, 0.12);
+            color: var(--text-bright);
+            padding: 8px 10px;
+            border-radius: 8px;
+            font-size: 0.78rem;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.2s;
+            text-align: center;
+        }
+
+        .btn-test:hover {
+            background: rgba(0, 240, 255, 0.2);
+            border-color: var(--cyan-neon);
+            color: #fff;
+        }
+
+        .btn-test:active {
+            transform: scale(0.95);
+        }
+
+        .btn-primary {
+            background: linear-gradient(135deg, rgba(0, 240, 255, 0.2) 0%, rgba(0, 255, 136, 0.2) 100%);
+            border: 1.5px solid var(--cyan-neon);
+            color: #fff;
+            padding: 10px 16px;
+            border-radius: 8px;
+            font-family: 'Orbitron', sans-serif;
+            font-size: 0.82rem;
+            font-weight: 700;
+            cursor: pointer;
+            transition: all 0.2s;
+            width: 100%;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .btn-primary:hover {
+            box-shadow: 0 0 16px rgba(0, 240, 255, 0.4);
+            transform: translateY(-1px);
+        }
+
+        .btn-primary:active {
+            transform: scale(0.98);
+        }
+
+        .btn-secondary {
+            background: rgba(255, 255, 255, 0.05);
+            border: 1px solid rgba(255, 255, 255, 0.15);
+            color: var(--text-bright);
+            padding: 8px 14px;
+            border-radius: 8px;
+            font-size: 0.8rem;
+            cursor: pointer;
+            transition: all 0.2s;
+        }
+
+        .btn-secondary:hover {
+            background: rgba(255, 255, 255, 0.12);
+        }
+
+        /* Forms & Inputs */
+        .form-group {
+            margin-bottom: 14px;
+        }
+
+        .form-label {
+            display: block;
+            font-size: 0.78rem;
+            color: var(--text-dim);
+            margin-bottom: 5px;
+            font-weight: 500;
+        }
+
+        .form-input, .form-select {
+            width: 100%;
+            background: rgba(5, 5, 8, 0.7);
+            border: 1px solid var(--border-glow);
+            border-radius: 8px;
+            padding: 9px 12px;
+            color: #fff;
+            font-size: 0.88rem;
+            outline: none;
+            transition: border-color 0.2s;
+        }
+
+        .form-input:focus, .form-select:focus {
+            border-color: var(--cyan-neon);
+            box-shadow: 0 0 8px rgba(0, 240, 255, 0.3);
+        }
+
+        /* Recipe Cards */
+        .recipe-card {
+            background: var(--bg-card);
+            border: 1px solid var(--border-glow);
+            border-radius: 14px;
+            padding: 16px;
+            margin-bottom: 16px;
+            display: flex;
+            flex-direction: column;
+            gap: 12px;
+            transition: all 0.2s;
+        }
+
+        .recipe-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        .recipe-title-group {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+
+        .recipe-emoji {
+            font-size: 1.8rem;
+            background: rgba(255, 255, 255, 0.05);
+            border-radius: 10px;
+            padding: 6px 10px;
+        }
+
+        .recipe-name {
+            font-family: 'Orbitron', sans-serif;
+            font-size: 1.05rem;
+            color: var(--text-bright);
+        }
+
+        .recipe-desc {
+            font-size: 0.8rem;
+            color: var(--text-dim);
+            margin-top: 2px;
+        }
+
+        .recipe-ingredients-pills {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 6px;
+        }
+
+        .ing-pill {
+            background: rgba(0, 240, 255, 0.08);
+            border: 1px solid rgba(0, 240, 255, 0.2);
+            color: var(--cyan-neon);
+            padding: 4px 10px;
+            border-radius: 20px;
+            font-size: 0.75rem;
+            display: flex;
+            align-items: center;
+            gap: 6px;
+        }
+
+        .ing-pill b {
+            color: #fff;
+        }
+
+        .recipe-actions {
+            display: flex;
+            gap: 8px;
+            border-top: 1px solid rgba(255, 255, 255, 0.06);
+            padding-top: 12px;
+            justify-content: flex-end;
+        }
+
+        /* Modal Styles */
+        .modal-overlay {
+            position: fixed;
+            top: 0; left: 0; right: 0; bottom: 0;
+            background: rgba(0, 0, 0, 0.85);
+            backdrop-filter: blur(8px);
+            display: none;
+            justify-content: center;
+            align-items: center;
+            z-index: 2000;
+            padding: 16px;
+        }
+
+        .modal-overlay.active {
+            display: flex;
+        }
+
+        .modal-box {
+            background: #0d1428;
+            border: 1.5px solid var(--border-glow);
+            border-radius: 16px;
+            max-width: 500px;
+            width: 100%;
+            padding: 22px;
+            box-shadow: 0 0 30px rgba(0, 240, 255, 0.2);
+            max-height: 90vh;
+            overflow-y: auto;
+        }
+
+        .modal-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 16px;
+            padding-bottom: 10px;
+            border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+        }
+
+        .modal-title {
+            font-family: 'Orbitron', sans-serif;
+            font-size: 1.1rem;
+            color: var(--cyan-neon);
+        }
+
+        .modal-close {
+            background: transparent;
+            border: none;
+            color: var(--text-dim);
+            font-size: 1.4rem;
+            cursor: pointer;
+        }
+
+        /* Calibration Wizard Specific */
+        .calib-step {
+            background: rgba(255, 255, 255, 0.03);
+            border-left: 3px solid var(--cyan-neon);
+            padding: 10px 14px;
+            margin-bottom: 12px;
+            border-radius: 0 8px 8px 0;
+            font-size: 0.85rem;
+        }
+
+        .calib-step-num {
+            font-weight: 700;
+            color: var(--cyan-neon);
+            margin-bottom: 3px;
+        }
+
+        .calib-result-box {
+            background: rgba(0, 255, 136, 0.1);
+            border: 1px solid var(--emerald-neon);
+            padding: 14px;
+            border-radius: 10px;
+            text-align: center;
+            margin: 16px 0;
+        }
+
+        .calib-result-val {
+            font-family: 'Orbitron', sans-serif;
+            font-size: 1.6rem;
+            color: var(--emerald-neon);
+            font-weight: 700;
+        }
+
+        /* Toast notifications */
+        .toast-container {
+            position: fixed;
+            bottom: 20px;
+            right: 20px;
+            left: 20px;
+            max-width: 380px;
+            margin: 0 auto;
+            z-index: 3000;
+            pointer-events: none;
+        }
+
+        .toast-msg {
+            background: rgba(11, 17, 34, 0.95);
+            border: 1px solid var(--cyan-neon);
+            color: #fff;
+            padding: 12px 18px;
+            border-radius: 10px;
+            box-shadow: 0 8px 24px rgba(0, 0, 0, 0.5);
+            font-size: 0.88rem;
+            margin-top: 8px;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            animation: slideUp 0.3s ease-out;
+            pointer-events: auto;
+        }
+
+        @keyframes slideUp {
+            from { transform: translateY(20px); opacity: 0; }
+            to { transform: translateY(0); opacity: 1; }
+        }
+    </style>
+</head>
+<body>
+
+    <!-- Top Bar -->
+    <header class="top-navbar">
+        <div class="brand-container">
+            <span class="brand-logo">MIA</span>
+            <span class="brand-tag">Admin & Calibración</span>
+        </div>
+        <div class="header-actions">
+            <a href="index.html" class="btn-view-kiosk">
+                📺 Ver Kiosk
+            </a>
+            <button class="btn-emergency" onclick="triggerEmergencyStop()">
+                🛑 PARADA
+            </button>
+        </div>
+    </header>
+
+    <!-- Telemetry Bar -->
+    <div class="telemetry-ribbon">
+        <div class="telemetry-item">
+            <div class="status-dot" id="robot-dot"></div>
+            <span id="robot-status-text">Conectando a Firebase...</span>
+        </div>
+        <div class="telemetry-item">
+            <span>Acción: <strong class="telemetry-action" id="telemetry-action-text">En reposo</strong></span>
+        </div>
+        <div class="telemetry-item">
+            <span>Último latido: <span id="telemetry-heartbeat-time">--</span></span>
+        </div>
+    </div>
+
+    <!-- Main Content -->
+    <main class="main-container">
+
+        <!-- Navigation Tabs -->
+        <nav class="tabs-nav">
+            <button class="tab-btn active" onclick="switchTab('tab-calib')">
+                🧪 Pruebas & Calibrar
+            </button>
+            <button class="tab-btn" onclick="switchTab('tab-pumps')">
+                🍾 Mapeo de Bombas
+            </button>
+            <button class="tab-btn" onclick="switchTab('tab-recipes')">
+                🍸 Menú & Recetas
+            </button>
+        </nav>
+
+        <!-- ============================================== -->
+        <!-- TAB 1: BANCO DE PRUEBAS & CALIBRACIÓN          -->
+        <!-- ============================================== -->
+        <section id="tab-calib" class="tab-content active">
+            <div class="section-header">
+                <div>
+                    <h2 class="section-title">🧪 Banco de Pruebas & Calibrador</h2>
+                    <p class="section-desc">Acciona motores individuales, mide el flujo real en ml/s y calibra la precisión.</p>
+                </div>
+            </div>
+
+            <!-- Pump Cards Grid -->
+            <div class="grid-cards" id="test-pumps-grid">
+                <!-- Se llena dinámicamente -->
+            </div>
+        </section>
+
+        <!-- ============================================== -->
+        <!-- TAB 2: MAPEO DE INGREDIENTES Y PINES GPIO     -->
+        <!-- ============================================== -->
+        <section id="tab-pumps" class="tab-content">
+            <div class="section-header">
+                <div>
+                    <h2 class="section-title">🍾 Mapeo de Bombas & Hardware</h2>
+                    <p class="section-desc">Configura qué líquido está en cada bomba y qué pin GPIO de la Raspberry Pi la controla.</p>
+                </div>
+                <button class="btn-primary" style="width: auto;" onclick="saveAllPumpsConfig()">
+                    💾 Guardar Bombas
+                </button>
+            </div>
+
+            <div class="grid-cards" id="mapping-pumps-grid">
+                <!-- Se llena dinámicamente -->
+            </div>
+        </section>
+
+        <!-- ============================================== -->
+        <!-- TAB 3: MENÚ DE CÓCTELES Y RECETAS DINÁMICAS    -->
+        <!-- ============================================== -->
+        <section id="tab-recipes" class="tab-content">
+            <div class="section-header">
+                <div>
+                    <h2 class="section-title">🍸 Gestor Dinámico de Recetas</h2>
+                    <p class="section-desc">Crea y modifica cócteles. El Kiosk en TV y la App Móvil se actualizan automáticamente.</p>
+                </div>
+                <button class="btn-primary" style="width: auto;" onclick="openRecipeModal()">
+                    ➕ Nuevo Cóctel
+                </button>
+            </div>
+
+            <div id="recipes-list-container">
+                <!-- Se llena dinámicamente -->
+            </div>
+        </section>
+
+    </main>
+
+    <!-- ============================================== -->
+    <!-- MODAL: ASISTENTE DE CALIBRACIÓN DE CAUDAL      -->
+    <!-- ============================================== -->
+    <div class="modal-overlay" id="calib-modal">
+        <div class="modal-box">
+            <div class="modal-header">
+                <h3 class="modal-title" id="calib-modal-title">Calibrar Bomba 1</h3>
+                <button class="modal-close" onclick="closeCalibModal()">&times;</button>
+            </div>
+
+            <p style="font-size: 0.85rem; color: var(--text-dim); margin-bottom: 14px;">
+                Mide con precisión el comportamiento físico del dispositivo y guarda el valor en Firebase.
+            </p>
+
+            <div class="calib-step">
+                <div class="calib-step-num">Paso 1: Preparación</div>
+                <div id="calib-step-1-text">Coloca un <b>vaso medidor de cocina, probeta o jeringa</b> vacío directamente debajo de la boquilla de esta bomba.</div>
+            </div>
+
+            <div class="calib-step">
+                <div class="calib-step-num">Paso 2: Dispensar muestra</div>
+                Presiona el botón para accionar el hardware por el tiempo indicado:
+                <button class="btn-primary" id="btn-run-sample" style="margin-top: 8px;" onclick="runCalibrationSample(5)">
+                    ⚡ Servir Muestra (5 Segundos)
+                </button>
+            </div>
+
+            <div class="calib-step">
+                <div class="calib-step-num">Paso 3: Ingresar medición</div>
+                <div id="calib-step-3-text">Observa el vaso e ingresa cuántos mililitros salieron en total:</div>
+                <div style="display: flex; gap: 8px; margin-top: 6px; align-items: center;">
+                    <input type="number" step="0.5" id="input-measured-ml" class="form-input" placeholder="Ej: 12.5" oninput="calculateCalibrationFlow()">
+                    <span id="calib-unit-label" style="font-weight: 600; font-size: 0.9rem;">mL</span>
+                </div>
+            </div>
+
+            <div class="calib-result-box">
+                <div id="calib-flow-label" style="font-size: 0.8rem; color: var(--text-dim);">Caudal calculado:</div>
+                <div class="calib-result-val" id="calib-calculated-flow">2.50 mL/s</div>
+            </div>
+
+            <button class="btn-primary" onclick="applyCalibrationResult()">
+                ✅ Guardar Caudal en Firebase
+            </button>
+        </div>
+    </div>
+
+    <!-- ============================================== -->
+    <!-- MODAL: CREAR / EDITAR CÓCTEL                   -->
+    <!-- ============================================== -->
+    <div class="modal-overlay" id="recipe-modal">
+        <div class="modal-box">
+            <div class="modal-header">
+                <h3 class="modal-title" id="recipe-modal-title">Crear Nuevo Cóctel</h3>
+                <button class="modal-close" onclick="closeRecipeModal()">&times;</button>
+            </div>
+
+            <input type="hidden" id="edit-recipe-id">
+
+            <div class="form-group">
+                <label class="form-label">Nombre del Cóctel:</label>
+                <input type="text" id="recipe-name-input" class="form-input" placeholder="Ej: Tequila Sunrise">
+            </div>
+
+            <div class="form-group" style="display: flex; gap: 10px;">
+                <div style="flex: 1;">
+                    <label class="form-label">Emoji / Icono:</label>
+                    <input type="text" id="recipe-emoji-input" class="form-input" placeholder="🍹" style="text-align: center; font-size: 1.2rem;">
+                </div>
+                <div style="flex: 2;">
+                    <label class="form-label">Color Neón:</label>
+                    <select id="recipe-color-select" class="form-select">
+                        <option value="#00f0ff">Cian Neón (#00f0ff)</option>
+                        <option value="#00ff88">Verde Neón (#00ff88)</option>
+                        <option value="#ffea00">Amarillo Neón (#ffea00)</option>
+                        <option value="#ff00bb">Rosa Neón (#ff00bb)</option>
+                        <option value="#ff0055">Rojo Neón (#ff0055)</option>
+                    </select>
+                </div>
+            </div>
+
+            <div class="form-group">
+                <label class="form-label">Descripción para el cliente:</label>
+                <input type="text" id="recipe-desc-input" class="form-input" placeholder="Ej: Refrescante y cítrico con un toque dulce.">
+            </div>
+
+            <div class="form-group">
+                <label class="form-label" style="margin-bottom: 8px;"><b>Dosificación por Bomba (en mL):</b></label>
+                <div id="recipe-pumps-ingredients-container">
+                    <!-- Se llenan las 4 bombas con sus nombres actuales -->
+                </div>
+            </div>
+
+            <div style="background: rgba(255,255,255,0.04); padding: 10px 14px; border-radius: 8px; margin-bottom: 14px; display: flex; justify-content: space-between; align-items: center;">
+                <span style="font-size: 0.85rem; color: var(--text-dim);">Volumen Total del Vaso:</span>
+                <span id="recipe-total-volume" style="font-family: 'Orbitron', sans-serif; font-size: 1.1rem; color: var(--cyan-neon); font-weight: 700;">0 mL</span>
+            </div>
+
+            <button class="btn-primary" onclick="saveRecipe()">
+                💾 Guardar Receta
+            </button>
+        </div>
+    </div>
+
+    <!-- Toast Notifications -->
+    <div class="toast-container" id="toast-container"></div>
+
+    <!-- Main Logic Script -->
+    <script>
+        // ==========================================
+        // 1. CONFIGURACIÓN FIREBASE REALTIME DATABASE
+        // ==========================================
+        const firebaseConfig = {
+            apiKey: "AIzaSyAEy1S5HHh9I4KPUmNP7kdFFCOPD-Slk5Q",
+            authDomain: "mia-bartender.firebaseapp.com",
+            databaseURL: "https://mia-bartender-default-rtdb.firebaseio.com",
+            projectId: "mia-bartender",
+            storageBucket: "mia-bartender.firebasestorage.app",
+            messagingSenderId: "1001780843427",
+            appId: "1:1001780843427:web:e98f2b96aa623bcc644016"
+        };
+        firebase.initializeApp(firebaseConfig);
+        const db = firebase.database();
+
+        // Estado local en memoria
+        let currentConfig = {
+            pumps: {},
+            recipes: {}
+        };
+        let activeCalibPump = 'pump_1';
+        let sampleDuration = 5.0;
+
+        // Pines GPIO recomendados en Raspberry Pi
+        const GPIO_OPTIONS = [
+            { pin: 26, desc: "GPIO 26 (Pin físico 37) - Riel por defecto" },
+            { pin: 19, desc: "GPIO 19 (Pin físico 35) - Bomba 1" },
+            { pin: 6,  desc: "GPIO 6 (Pin físico 31) - Bomba 2" },
+            { pin: 13, desc: "GPIO 13 (Pin físico 33) - Bomba 3" },
+            { pin: 5,  desc: "GPIO 5 (Pin físico 29) - Bomba 4" },
+            { pin: 21, desc: "GPIO 21 (Pin físico 40)" },
+            { pin: 20, desc: "GPIO 20 (Pin físico 38)" },
+            { pin: 16, desc: "GPIO 16 (Pin físico 36)" },
+            { pin: 12, desc: "GPIO 12 (Pin físico 32)" },
+            { pin: 25, desc: "GPIO 25 (Pin físico 22)" },
+            { pin: 24, desc: "GPIO 24 (Pin físico 18)" }
+        ];
+
+        // ==========================================
+        // 2. INICIALIZACIÓN Y LISTENERS EN TIEMPO REAL
+        // ==========================================
+        window.addEventListener('DOMContentLoaded', () => {
+            initFirebaseListeners();
+        });
+
+        function initFirebaseListeners() {
+            // Escuchar Heartbeat de la Raspberry Pi
+            db.ref('dispenser/heartbeat').on('value', snapshot => {
+                const data = snapshot.val();
+                const dot = document.getElementById('robot-dot');
+                const text = document.getElementById('robot-status-text');
+                const timeText = document.getElementById('telemetry-heartbeat-time');
+
+                if (data && data.timestamp) {
+                    const diffSec = Math.round((Date.now() - data.timestamp) / 1000);
+                    if (diffSec <= 15) {
+                        dot.className = 'status-dot online';
+                        text.innerHTML = `🟢 Raspberry Pi <b>En Línea</b>`;
+                        timeText.innerText = `hace ${diffSec}s`;
+                    } else {
+                        dot.className = 'status-dot offline';
+                        text.innerHTML = `🔴 Desconectada (${diffSec}s)`;
+                        timeText.innerText = `hace ${diffSec}s`;
+                    }
+                } else {
+                    dot.className = 'status-dot offline';
+                    text.innerText = '🔴 Sin señal';
+                }
+            });
+
+            // Escuchar Telemetría en vivo
+            db.ref('dispenser/telemetry').on('value', snapshot => {
+                const data = snapshot.val();
+                if (data && data.action) {
+                    document.getElementById('telemetry-action-text').innerText = data.action;
+                }
+            });
+
+            // Escuchar Configuración (Bombas y Recetas)
+            db.ref('config').on('value', snapshot => {
+                const data = snapshot.val() || {};
+                currentConfig.pumps = data.pumps || {};
+                currentConfig.recipes = data.recipes || {};
+
+                renderTestPumps();
+                renderMappingPumps();
+                renderRecipesList();
+            });
+
+            // Escuchar estado de pruebas manuales
+            db.ref('dispenser/manual_test').on('value', snapshot => {
+                const test = snapshot.val();
+                if (test && test.status === 'running') {
+                    showToast(`⚡ Probando ${test.pump}...`);
+                } else if (test && test.status === 'completed') {
+                    showToast(`✅ Prueba de ${test.pump} completada.`);
+                }
+            });
+        }
+
+        // ==========================================
+        // 3. TABS NAVIGATION
+        // ==========================================
+        function switchTab(tabId) {
+            document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+            document.querySelectorAll('.tab-content').forEach(c => c.classList.remove('active'));
+
+            const targetBtn = Array.from(document.querySelectorAll('.tab-btn')).find(b => b.getAttribute('onclick').includes(tabId));
+            if (targetBtn) targetBtn.classList.add('active');
+
+            const content = document.getElementById(tabId);
+            if (content) content.classList.add('active');
+        }
+
+        // ==========================================
+        // 4. BANCO DE PRUEBAS & CALIBRACIÓN
+        // ==========================================
+        function renderTestPumps() {
+            const container = document.getElementById('test-pumps-grid');
+            container.innerHTML = '';
+
+            const pumpKeys = Object.keys(currentConfig.pumps).sort();
+            pumpKeys.forEach((key, idx) => {
+                const pump = currentConfig.pumps[key];
+                const card = document.createElement('div');
+                card.className = 'pump-card';
+
+                const isRail = key === 'rail_motor' || pump.is_rail;
+
+                if (isRail) {
+                    card.style.borderColor = 'rgba(255, 234, 0, 0.4)';
+                    card.innerHTML = `
+                        <div class="pump-card-header">
+                            <span class="pump-badge" style="background: rgba(255, 234, 0, 0.15); color: var(--amber-neon); border-color: rgba(255, 234, 0, 0.35);">🚂 ${pump.name || 'Riel del Vaso'}</span>
+                            <span class="pump-pin-info">GPIO ${pump.pin || 26}</span>
+                        </div>
+                        <div class="pump-ingredient-name">${pump.ingredient || 'Motor de Movimiento'}</div>
+                        <div class="pump-flow-stat">Velocidad: <b>${(pump.flow_ml_s || 12.5).toFixed(1)} cm/s</b> <span style="font-size:0.72rem; color:var(--text-dim);">(${(1 / (pump.flow_ml_s || 12.5)).toFixed(3)} s/cm)</span></div>
+
+                        <div style="font-size: 0.75rem; color: var(--text-dim); margin-bottom: 6px;">Pruebas por tiempo:</div>
+                        <div class="btn-group">
+                            <button class="btn-test" onclick="sendPumpTest('${key}', 0.5)">0.5s</button>
+                            <button class="btn-test" onclick="sendPumpTest('${key}', 1.0)">1.0s</button>
+                            <button class="btn-test" onclick="sendPumpTest('${key}', 2.0)">2.0s</button>
+                            <button class="btn-test" onclick="sendPumpTest('${key}', 3.0)">3.0s</button>
+                        </div>
+
+                        <div style="font-size: 0.75rem; color: var(--text-dim); margin-bottom: 6px;">Mover distancia estimada:</div>
+                        <div class="btn-group">
+                            <button class="btn-test" onclick="sendRailDistance('${key}', 5)">5 cm</button>
+                            <button class="btn-test" onclick="sendRailDistance('${key}', 10)">10 cm</button>
+                            <button class="btn-test" onclick="sendRailDistance('${key}', 20)">20 cm</button>
+                        </div>
+
+                        <button class="btn-primary" style="margin-top: 8px; border-color: var(--amber-neon); background: rgba(255, 234, 0, 0.15); color: #fff;" onclick="openCalibWizard('${key}')">
+                            📏 Calibrar Velocidad Riel (cm/s)
+                        </button>
+                    `;
+                } else {
+                    card.innerHTML = `
+                        <div class="pump-card-header">
+                            <span class="pump-badge">${pump.name || 'Bomba ' + (idx + 1)}</span>
+                            <span class="pump-pin-info">GPIO ${pump.pin || '--'}</span>
+                        </div>
+                        <div class="pump-ingredient-name">${pump.ingredient || 'Líquido sin asignar'}</div>
+                        <div class="pump-flow-stat">Caudal: <b>${(pump.flow_ml_s || 2.5).toFixed(2)} mL/s</b></div>
+
+                        <div style="font-size: 0.75rem; color: var(--text-dim); margin-bottom: 6px;">Pruebas por tiempo:</div>
+                        <div class="btn-group">
+                            <button class="btn-test" onclick="sendPumpTest('${key}', 1.0)">1 seg</button>
+                            <button class="btn-test" onclick="sendPumpTest('${key}', 2.0)">2 seg</button>
+                            <button class="btn-test" onclick="sendPumpTest('${key}', 3.0)">3 seg</button>
+                            <button class="btn-test" onclick="sendPumpTest('${key}', 5.0)">5 seg</button>
+                        </div>
+
+                        <div style="font-size: 0.75rem; color: var(--text-dim); margin-bottom: 6px;">Dispensar por volumen:</div>
+                        <div class="btn-group">
+                            <button class="btn-test" onclick="sendPumpVolume('${key}', 10)">10 mL</button>
+                            <button class="btn-test" onclick="sendPumpVolume('${key}', 25)">25 mL</button>
+                            <button class="btn-test" onclick="sendPumpVolume('${key}', 50)">50 mL</button>
+                        </div>
+
+                        <button class="btn-primary" style="margin-top: 8px;" onclick="openCalibWizard('${key}')">
+                            ⚖️ Calibrar Caudal Real
+                        </button>
+                    `;
+                }
+                container.appendChild(card);
+            });
+        }
+
+        function sendRailDistance(railKey, distanceCm) {
+            const rail = currentConfig.pumps[railKey] || {};
+            const speed = parseFloat(rail.flow_ml_s) || 12.5; // cm/s
+            const duration = distanceCm / speed;
+            showToast(`🚂 Moviendo riel ${distanceCm} cm (${duration.toFixed(2)}s)...`);
+
+            const testPayload = {
+                id: 'test_rail_' + Date.now(),
+                pump: railKey,
+                duration_seconds: parseFloat(duration.toFixed(2)),
+                status: 'pending',
+                timestamp: Date.now()
+            };
+            db.ref('dispenser/manual_test').set(testPayload);
+        }
+
+        function sendPumpTest(pumpKey, duration) {
+            const pump = currentConfig.pumps[pumpKey] || {};
+            showToast(`🚀 Enviando prueba de ${duration}s para ${pump.name || pumpKey}...`);
+            
+            const testPayload = {
+                id: 'test_' + Date.now(),
+                pump: pumpKey,
+                duration_seconds: parseFloat(duration),
+                status: 'pending',
+                timestamp: Date.now()
+            };
+            db.ref('dispenser/manual_test').set(testPayload);
+        }
+
+        function sendPumpVolume(pumpKey, amountMl) {
+            const pump = currentConfig.pumps[pumpKey] || {};
+            const flowRate = parseFloat(pump.flow_ml_s) || 2.5;
+            const duration = amountMl / flowRate;
+            showToast(`💧 Dispensando ${amountMl} mL (${duration.toFixed(1)}s) en ${pump.name || pumpKey}...`);
+
+            const testPayload = {
+                id: 'test_' + Date.now(),
+                pump: pumpKey,
+                duration_seconds: parseFloat(duration.toFixed(2)),
+                amount_ml: amountMl,
+                status: 'pending',
+                timestamp: Date.now()
+            };
+            db.ref('dispenser/manual_test').set(testPayload);
+        }
+
+        // Calibrator Wizard
+        function openCalibWizard(pumpKey) {
+            activeCalibPump = pumpKey;
+            const pump = currentConfig.pumps[pumpKey] || {};
+            const isRail = pumpKey === 'rail_motor' || pump.is_rail;
+
+            if (isRail) {
+                document.getElementById('calib-modal-title').innerText = `Calibrar Velocidad del Riel`;
+                document.getElementById('calib-step-1-text').innerHTML = `Coloca una <b>regla o cinta métrica</b> junto al riel y marca la posición actual del carro o vaso.`;
+                document.getElementById('btn-run-sample').innerHTML = `⚡ Mover Riel (2 Segundos)`;
+                document.getElementById('btn-run-sample').setAttribute('onclick', 'runCalibrationSample(2)');
+                document.getElementById('calib-step-3-text').innerHTML = `Mide con la regla cuántos <b>centímetros</b> avanzó el carro:`;
+                document.getElementById('calib-unit-label').innerText = `cm`;
+                document.getElementById('calib-flow-label').innerText = `Velocidad calculada:`;
+                document.getElementById('calib-calculated-flow').innerText = `${(pump.flow_ml_s || 12.5).toFixed(2)} cm/s`;
+                sampleDuration = 2.0;
+            } else {
+                document.getElementById('calib-modal-title').innerText = `Calibrar ${pump.name || pumpKey} (${pump.ingredient || ''})`;
+                document.getElementById('calib-step-1-text').innerHTML = `Coloca un <b>vaso medidor de cocina, probeta o jeringa</b> vacío directamente debajo de la boquilla de esta bomba.`;
+                document.getElementById('btn-run-sample').innerHTML = `⚡ Servir Muestra (5 Segundos)`;
+                document.getElementById('btn-run-sample').setAttribute('onclick', 'runCalibrationSample(5)');
+                document.getElementById('calib-step-3-text').innerHTML = `Observa el vaso e ingresa cuántos mililitros salieron en total:`;
+                document.getElementById('calib-unit-label').innerText = `mL`;
+                document.getElementById('calib-flow-label').innerText = `Caudal calculado:`;
+                document.getElementById('calib-calculated-flow').innerText = `${(pump.flow_ml_s || 2.5).toFixed(2)} mL/s`;
+                sampleDuration = 5.0;
+            }
+
+            document.getElementById('input-measured-ml').value = '';
+            document.getElementById('calib-modal').classList.add('active');
+        }
+
+        function closeCalibModal() {
+            document.getElementById('calib-modal').classList.remove('active');
+        }
+
+        function runCalibrationSample(seconds) {
+            sampleDuration = seconds;
+            sendPumpTest(activeCalibPump, seconds);
+        }
+
+        function calculateCalibrationFlow() {
+            const measured = parseFloat(document.getElementById('input-measured-ml').value) || 0;
+            if (measured > 0 && sampleDuration > 0) {
+                const flow = measured / sampleDuration;
+                const isRail = activeCalibPump === 'rail_motor' || (currentConfig.pumps[activeCalibPump] && currentConfig.pumps[activeCalibPump].is_rail);
+                const unit = isRail ? 'cm/s' : 'mL/s';
+                document.getElementById('calib-calculated-flow').innerText = `${flow.toFixed(2)} ${unit}`;
+            }
+        }
+
+        function applyCalibrationResult() {
+            const measured = parseFloat(document.getElementById('input-measured-ml').value) || 0;
+            if (measured <= 0) {
+                alert("Por favor ingresa la medición que obtuviste.");
+                return;
+            }
+            const flow = parseFloat((measured / sampleDuration).toFixed(2));
+            const isRail = activeCalibPump === 'rail_motor' || (currentConfig.pumps[activeCalibPump] && currentConfig.pumps[activeCalibPump].is_rail);
+            const unit = isRail ? 'cm/s' : 'mL/s';
+            
+            db.ref(`config/pumps/${activeCalibPump}/flow_ml_s`).set(flow).then(() => {
+                showToast(`🎉 ¡${activeCalibPump} calibrado a ${flow} ${unit}!`);
+                closeCalibModal();
+            });
+        }
+
+        // ==========================================
+        // 5. MAPEO DE INGREDIENTES Y PINES
+        // ==========================================
+        function renderMappingPumps() {
+            const container = document.getElementById('mapping-pumps-grid');
+            container.innerHTML = '';
+
+            const pumpKeys = Object.keys(currentConfig.pumps).sort();
+            pumpKeys.forEach((key, idx) => {
+                const pump = currentConfig.pumps[key];
+                const card = document.createElement('div');
+                card.className = 'pump-card';
+
+                let pinOptionsHtml = '';
+                GPIO_OPTIONS.forEach(opt => {
+                    const sel = opt.pin === pump.pin ? 'selected' : '';
+                    pinOptionsHtml += `<option value="${opt.pin}" ${sel}>${opt.desc}</option>`;
+                });
+
+                card.innerHTML = `
+                    <div class="pump-card-header">
+                        <span class="pump-badge">${key.toUpperCase()}</span>
+                        <input type="text" id="map-name-${key}" value="${pump.name || 'Bomba ' + (idx + 1)}" class="form-input" style="width: 140px; font-weight: bold; padding: 4px 8px; font-size: 0.82rem;">
+                    </div>
+
+                    <div class="form-group">
+                        <label class="form-label">Sabor / Ingrediente conectado:</label>
+                        <input type="text" id="map-ing-${key}" value="${pump.ingredient || ''}" class="form-input" placeholder="Ej: Tequila, Limón, etc.">
+                    </div>
+
+                    <div class="form-group">
+                        <label class="form-label">Pin GPIO (Raspberry Pi):</label>
+                        <select id="map-pin-${key}" class="form-select">
+                            ${pinOptionsHtml}
+                        </select>
+                    </div>
+
+                    <div class="form-group">
+                        <label class="form-label">Caudal calibrado (mL/s):</label>
+                        <input type="number" step="0.1" id="map-flow-${key}" value="${(pump.flow_ml_s || 2.5)}" class="form-input">
+                    </div>
+
+                    <button class="btn-secondary" style="width: 100%;" onclick="saveSinglePump('${key}')">
+                        💾 Guardar ${key}
+                    </button>
+                `;
+                container.appendChild(card);
+            });
+        }
+
+        function saveSinglePump(pumpKey) {
+            const name = document.getElementById(`map-name-${pumpKey}`).value.trim();
+            const ing = document.getElementById(`map-ing-${pumpKey}`).value.trim();
+            const pin = parseInt(document.getElementById(`map-pin-${pumpKey}`).value);
+            const flow = parseFloat(document.getElementById(`map-flow-${pumpKey}`).value) || 2.5;
+
+            const updateData = {
+                name: name,
+                ingredient: ing,
+                pin: pin,
+                flow_ml_s: flow
+            };
+
+            db.ref(`config/pumps/${pumpKey}`).update(updateData).then(() => {
+                showToast(`💾 Configuración de ${name || pumpKey} guardada.`);
+            });
+        }
+
+        function saveAllPumpsConfig() {
+            const pumpKeys = Object.keys(currentConfig.pumps);
+            pumpKeys.forEach(k => saveSinglePump(k));
+        }
+
+        // ==========================================
+        // 6. GESTOR DE MENÚ Y RECETAS
+        // ==========================================
+        function renderRecipesList() {
+            const container = document.getElementById('recipes-list-container');
+            container.innerHTML = '';
+
+            const recipeKeys = Object.keys(currentConfig.recipes);
+            if (recipeKeys.length === 0) {
+                container.innerHTML = '<div style="color: var(--text-dim); text-align: center; padding: 30px;">No hay cócteles registrados. ¡Crea el primero!</div>';
+                return;
+            }
+
+            recipeKeys.forEach(key => {
+                const recipe = currentConfig.recipes[key];
+                const card = document.createElement('div');
+                card.className = 'recipe-card';
+
+                // Pills de ingredientes
+                let pillsHtml = '';
+                let totalMl = 0;
+                if (recipe.ingredients) {
+                    for (const [pKey, amount] of Object.entries(recipe.ingredients)) {
+                        const pumpInfo = currentConfig.pumps[pKey] || {};
+                        const ingName = pumpInfo.ingredient || pKey;
+                        pillsHtml += `<span class="ing-pill">${ingName}: <b>${amount} mL</b></span>`;
+                        totalMl += parseInt(amount) || 0;
+                    }
+                }
+
+                card.innerHTML = `
+                    <div class="recipe-header">
+                        <div class="recipe-title-group">
+                            <span class="recipe-emoji">${recipe.emoji || '🍹'}</span>
+                            <div>
+                                <h3 class="recipe-name" style="color: ${recipe.color || '#00f0ff'};">${recipe.name}</h3>
+                                <p class="recipe-desc">${recipe.description || 'Sin descripción'}</p>
+                            </div>
+                        </div>
+                        <span style="font-family: 'Orbitron', sans-serif; font-size: 0.85rem; color: var(--emerald-neon); font-weight: 700;">
+                            ${totalMl} mL totales
+                        </span>
+                    </div>
+
+                    <div class="recipe-ingredients-pills">
+                        ${pillsHtml}
+                    </div>
+
+                    <div class="recipe-actions">
+                        <button class="btn-secondary" onclick="sendOrderDirect('${recipe.name}')">
+                            🍹 Servir Cóctel
+                        </button>
+                        <button class="btn-secondary" onclick="editRecipe('${key}')">
+                            ✏️ Editar
+                        </button>
+                        <button class="btn-secondary" style="color: var(--red-neon);" onclick="deleteRecipe('${key}')">
+                            🗑️ Eliminar
+                        </button>
+                    </div>
+                `;
+                container.appendChild(card);
+            });
+        }
+
+        function openRecipeModal(recipeId = null) {
+            document.getElementById('edit-recipe-id').value = recipeId || '';
+            const container = document.getElementById('recipe-pumps-ingredients-container');
+            container.innerHTML = '';
+
+            let existingRecipe = recipeId ? currentConfig.recipes[recipeId] : null;
+
+            document.getElementById('recipe-modal-title').innerText = existingRecipe ? 'Editar Cóctel' : 'Crear Nuevo Cóctel';
+            document.getElementById('recipe-name-input').value = existingRecipe ? existingRecipe.name : '';
+            document.getElementById('recipe-emoji-input').value = existingRecipe ? existingRecipe.emoji : '🍹';
+            document.getElementById('recipe-color-select').value = existingRecipe ? (existingRecipe.color || '#00f0ff') : '#00f0ff';
+            document.getElementById('recipe-desc-input').value = existingRecipe ? (existingRecipe.description || '') : '';
+
+            // Generar inputs para cada bomba existente (excluyendo el riel del vaso)
+            const pumpKeys = Object.keys(currentConfig.pumps).sort().filter(k => k !== 'rail_motor' && !currentConfig.pumps[k].is_rail);
+            pumpKeys.forEach(pKey => {
+                const p = currentConfig.pumps[pKey];
+                const currentMl = existingRecipe && existingRecipe.ingredients ? (existingRecipe.ingredients[pKey] || 0) : 0;
+
+                const row = document.createElement('div');
+                row.style.cssText = "display: flex; align-items: center; justify-content: space-between; margin-bottom: 8px; background: rgba(255,255,255,0.03); padding: 8px 12px; border-radius: 8px;";
+                row.innerHTML = `
+                    <div style="font-size: 0.85rem;">
+                        <strong>${p.name || pKey}</strong>: <span style="color: var(--cyan-neon);">${p.ingredient || 'Líquido'}</span>
+                    </div>
+                    <div style="display: flex; align-items: center; gap: 6px;">
+                        <input type="number" min="0" step="5" class="form-input recipe-pump-ml" data-pump="${pKey}" value="${currentMl}" style="width: 70px; text-align: center;" oninput="updateTotalRecipeMl()">
+                        <span style="font-size: 0.8rem; color: var(--text-dim);">mL</span>
+                    </div>
+                `;
+                container.appendChild(row);
+            });
+
+            updateTotalRecipeMl();
+            document.getElementById('recipe-modal').classList.add('active');
+        }
+
+        function closeRecipeModal() {
+            document.getElementById('recipe-modal').classList.remove('active');
+        }
+
+        function updateTotalRecipeMl() {
+            let total = 0;
+            document.querySelectorAll('.recipe-pump-ml').forEach(input => {
+                total += parseInt(input.value) || 0;
+            });
+            document.getElementById('recipe-total-volume').innerText = `${total} mL`;
+        }
+
+        function saveRecipe() {
+            const recipeId = document.getElementById('edit-recipe-id').value || ('receta_' + Date.now());
+            const name = document.getElementById('recipe-name-input').value.trim();
+            const emoji = document.getElementById('recipe-emoji-input').value.trim() || '🍹';
+            const color = document.getElementById('recipe-color-select').value;
+            const desc = document.getElementById('recipe-desc-input').value.trim();
+
+            if (!name) {
+                alert("Por favor escribe el nombre del cóctel.");
+                return;
+            }
+
+            const ingredients = {};
+            let totalMl = 0;
+            document.querySelectorAll('.recipe-pump-ml').forEach(input => {
+                const pKey = input.dataset.pump;
+                const ml = parseInt(input.value) || 0;
+                if (ml > 0) {
+                    ingredients[pKey] = ml;
+                    totalMl += ml;
+                }
+            });
+
+            if (totalMl === 0) {
+                alert("Debes asignar al menos algunos mL a una de las bombas.");
+                return;
+            }
+
+            const recipeData = {
+                id: recipeId,
+                name: name,
+                emoji: emoji,
+                color: color,
+                description: desc,
+                active: true,
+                ingredients: ingredients
+            };
+
+            db.ref(`config/recipes/${recipeId}`).set(recipeData).then(() => {
+                showToast(`🍸 Cóctel "${name}" guardado exitosamente.`);
+                closeRecipeModal();
+            });
+        }
+
+        function editRecipe(recipeId) {
+            openRecipeModal(recipeId);
+        }
+
+        function deleteRecipe(recipeId) {
+            const recipe = currentConfig.recipes[recipeId];
+            if (confirm(`¿Estás seguro de eliminar el cóctel "${recipe ? recipe.name : recipeId}"?`)) {
+                db.ref(`config/recipes/${recipeId}`).remove().then(() => {
+                    showToast(`🗑️ Receta eliminada.`);
+                });
+            }
+        }
+
+        // Servir Cóctel Directo desde el Admin
+        function sendOrderDirect(drinkName) {
+            if (confirm(`¿Deseas enviar la orden de "${drinkName}" directamente a la máquina?`)) {
+                const orderPayload = {
+                    id: 'ord_' + Date.now(),
+                    drink: drinkName,
+                    status: 'pending',
+                    timestamp: Date.now()
+                };
+                db.ref('dispenser/order').set(orderPayload).then(() => {
+                    showToast(`🍹 ¡Orden de ${drinkName} enviada al robot!`);
+                });
+            }
+        }
+
+        // ==========================================
+        // 7. PARADA DE EMERGENCIA
+        // ==========================================
+        function triggerEmergencyStop() {
+            db.ref('dispenser/emergency').set({
+                stop: true,
+                timestamp: Date.now()
+            }).then(() => {
+                showToast(`🛑 ¡PARADA DE EMERGENCIA ENVIADA!`);
+            });
+        }
+
+        // ==========================================
+        // 8. TOAST NOTIFICATIONS
+        // ==========================================
+        function showToast(msg) {
+            const container = document.getElementById('toast-container');
+            const toast = document.createElement('div');
+            toast.className = 'toast-msg';
+            toast.innerHTML = `<span>⚡</span><span>${msg}</span>`;
+            container.appendChild(toast);
+
+            setTimeout(() => {
+                toast.style.opacity = '0';
+                toast.style.transition = 'opacity 0.4s';
+                setTimeout(() => toast.remove(), 400);
+            }, 3000);
+        }
+    </script>
+</body>
+</html>

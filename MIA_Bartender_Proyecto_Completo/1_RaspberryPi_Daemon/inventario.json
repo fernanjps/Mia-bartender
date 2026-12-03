@@ -1,0 +1,134 @@
+{
+  "ingredientes_conectados": [
+    "Refresco de toronja (Witi)",
+    "Jugo de lim\u00f3n",
+    "Tequila",
+    "Licor de naranja"
+  ],
+  "bombas": {
+    "pump_1": {
+      "ingrediente": "Refresco de toronja (Witi)",
+      "cm": 9,
+      "disponible": true,
+      "ml_restantes": 500
+    },
+    "pump_2": {
+      "ingrediente": "Jugo de lim\u00f3n",
+      "cm": 13,
+      "disponible": true,
+      "ml_restantes": 350
+    },
+    "pump_3": {
+      "ingrediente": "Tequila",
+      "cm": 20,
+      "disponible": true,
+      "ml_restantes": 750
+    },
+    "pump_4": {
+      "ingrediente": "Licor de naranja",
+      "cm": 27,
+      "disponible": true,
+      "ml_restantes": 400
+    }
+  },
+  "bebidas": [
+    {
+      "id": 1,
+      "nombre": "Paloma",
+      "tipo": "coctel",
+      "ingredientes_necesarios": [
+        {
+          "ingrediente": "Tequila",
+          "cantidad_ml": 15,
+          "cm": 20
+        },
+        {
+          "ingrediente": "Refresco de toronja (Witi)",
+          "cantidad_ml": 15,
+          "cm": 9
+        },
+        {
+          "ingrediente": "Jugo de lim\u00f3n",
+          "cantidad_ml": 15,
+          "cm": 13
+        }
+      ]
+    },
+    {
+      "id": 2,
+      "nombre": "Margarita con toronja",
+      "tipo": "coctel",
+      "ingredientes_necesarios": [
+        {
+          "ingrediente": "Tequila",
+          "cantidad_ml": 15,
+          "cm": 20
+        },
+        {
+          "ingrediente": "Licor de naranja",
+          "cantidad_ml": 15,
+          "cm": 27
+        },
+        {
+          "ingrediente": "Jugo de lim\u00f3n",
+          "cantidad_ml": 15,
+          "cm": 13
+        },
+        {
+          "ingrediente": "Refresco de toronja (Witi)",
+          "cantidad_ml": 20,
+          "cm": 9
+        }
+      ]
+    },
+    {
+      "id": 3,
+      "nombre": "Tequila Citrus",
+      "tipo": "coctel",
+      "ingredientes_necesarios": [
+        {
+          "ingrediente": "Tequila",
+          "cantidad_ml": 15,
+          "cm": 20
+        },
+        {
+          "ingrediente": "Jugo de lim\u00f3n",
+          "cantidad_ml": 15,
+          "cm": 13
+        },
+        {
+          "ingrediente": "Licor de naranja",
+          "cantidad_ml": 15,
+          "cm": 27
+        }
+      ]
+    },
+    {
+      "id": 4,
+      "nombre": "Paloma Dulce",
+      "tipo": "coctel",
+      "ingredientes_necesarios": [
+        {
+          "ingrediente": "Tequila",
+          "cantidad_ml": 15,
+          "cm": 20
+        },
+        {
+          "ingrediente": "Refresco de toronja (Witi)",
+          "cantidad_ml": 15,
+          "cm": 9
+        },
+        {
+          "ingrediente": "Licor de naranja",
+          "cantidad_ml": 20,
+          "cm": 27
+        },
+        {
+          "ingrediente": "Jugo de lim\u00f3n",
+          "cantidad_ml": 10,
+          "cm": 13
+        }
+      ]
+    }
+  ]
+}

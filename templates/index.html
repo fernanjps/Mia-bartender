@@ -11,56 +11,135 @@
     <title>MIA AI Avatar</title>
     <link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@400;700&family=Inter:wght@300;600&display=swap" rel="stylesheet">
     <style>
+        * {
+            box-sizing: border-box;
+        }
         body {
             background-color: #050508;
             color: white;
             font-family: 'Inter', sans-serif;
             height: 100vh;
+            width: 100vw;
             margin: 0;
             overflow: hidden;
-            display: flex;
-            justify-content: center;
-            align-items: center;
         }
         #particles-bg {
-            position: absolute;
+            position: fixed;
             top: 0; left: 0; right: 0; bottom: 0;
             background: radial-gradient(circle at center, #111 0%, #000 100%);
             z-index: -1;
         }
-        .mia-container {
+
+        /* Layout principal en 2 columnas sin solapamiento */
+        .kiosk-layout {
+            display: grid;
+            grid-template-columns: minmax(260px, 38%) 1fr;
+            width: 100vw;
+            height: 100vh;
+            gap: 14px;
+            padding: 12px 16px;
+            box-sizing: border-box;
+        }
+
+        .sidebar-panel {
+            display: flex;
+            flex-direction: column;
+            height: 100%;
+            min-height: 0;
+            min-width: 0;
+            gap: 10px;
+        }
+
+        .header {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            padding: 7px 12px;
+            background: rgba(0, 0, 0, 0.5);
+            border: 1px solid rgba(0, 240, 255, 0.22);
+            border-radius: 10px;
+            flex-shrink: 0;
+        }
+        .status-dot {
+            width: 10px;
+            height: 10px;
+            border-radius: 50%;
+            background: #ffcf00;
+            flex-shrink: 0;
+        }
+        .status-text {
+            font-family: 'Orbitron', sans-serif;
+            font-size: 0.78rem;
+            letter-spacing: 1px;
+            color: #ccc;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            flex: 1;
+        }
+        #btn-exit-kiosk {
+            margin-left: auto;
+            width: 30px;
+            height: 30px;
+            border-radius: 8px;
+            border: 1px solid rgba(255, 51, 102, 0.35);
+            background: rgba(255, 51, 102, 0.12);
+            color: #ff6b8b;
+            font-size: 0.95rem;
+            font-weight: bold;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            flex-shrink: 0;
+        }
+        #btn-exit-kiosk:hover,
+        #btn-exit-kiosk:active {
+            background: rgba(255, 51, 102, 0.35);
+            color: #fff;
+            border-color: #ff3366;
+        }
+
+        .mia-container,
+        .avatar-stage {
             display: flex;
             flex-direction: column;
             align-items: center;
-            justify-content: center;
-            gap: 20px;
+            justify-content: space-between;
+            gap: 8px;
             width: 100%;
+            height: 100%;
+            min-height: 0;
+            min-width: 0;
         }
         .avatar-container {
-            width: 95vw;
-            max-width: 1400px; /* Permitir que llene más el ancho de la pantalla */
-            max-height: 70vh;
+            flex: 1;
+            min-height: 0;
+            width: 100%;
             display: flex;
             justify-content: center;
+            align-items: center;
             transition: all 0.3s ease;
         }
         #avatar-img {
             width: 100%;
             height: 100%;
-            max-height: 65vh;
-            object-fit: contain;
-            border-radius: 20px;
-            box-shadow: 0 0 30px rgba(0, 240, 255, 0.2);
+            object-fit: cover;
+            object-position: center 20%;
+            border-radius: 18px;
+            box-shadow: 0 0 28px rgba(0, 240, 255, 0.22);
             transition: box-shadow 0.3s, transform 0.12s ease-out;
         }
         .status-panel {
             text-align: center;
-            margin-top: 10px;
+            margin: 0;
+            flex-shrink: 0;
         }
         #state-text {
+            margin: 0;
             font-family: 'Orbitron', sans-serif;
             letter-spacing: 4px;
-            font-size: 1.2rem;
+            font-size: 1.05rem;
             color: #00f0ff;
         }
         /* Unlock Overlay */
@@ -85,246 +164,259 @@
             margin-top: 20px;
         }
 
-        /* Drink Menu Overlay */
+        /* Drink Menu en flujo normal (columna izquierda táctil) */
         #drink-menu {
-            position: absolute;
-            left: 30px;
-            bottom: 120px;
-            background: rgba(0, 0, 0, 0.5);
+            position: static;
+            width: 100%;
+            flex: 1;
+            min-height: 0;
+            overflow-y: auto;
+            background: rgba(5, 10, 20, 0.72);
             backdrop-filter: blur(8px);
-            border: 1px solid rgba(0, 240, 255, 0.2);
-            border-radius: 15px;
-            padding: 20px;
+            border: 1px solid rgba(0, 240, 255, 0.25);
+            border-radius: 14px;
+            padding: 12px;
             font-family: 'Orbitron', sans-serif;
-            color: #ccc;
-            z-index: 50;
+            color: #ddd;
             display: flex;
             flex-direction: column;
-            gap: 12px;
+            justify-content: center;
+            gap: 8px;
         }
         .menu-title {
             color: #00f0ff;
-            font-size: 0.9rem;
-            letter-spacing: 2px;
+            font-size: 0.85rem;
+            letter-spacing: 1.5px;
             text-transform: uppercase;
-            margin-bottom: 5px;
+            margin-bottom: 2px;
             border-bottom: 1px solid rgba(0, 240, 255, 0.3);
-            padding-bottom: 5px;
+            padding-bottom: 6px;
         }
         .menu-item {
-            font-size: 1rem;
-            transition: all 0.3s;
+            min-height: 50px;
+            padding: 10px 14px;
+            font-size: 0.98rem;
+            background: rgba(0, 240, 255, 0.06);
+            border: 1px solid rgba(0, 240, 255, 0.18);
+            border-radius: 10px;
+            transition: all 0.2s;
             display: flex;
+            align-items: center;
             justify-content: space-between;
-            gap: 20px;
+            gap: 12px;
             cursor: pointer;
-            padding: 6px 8px;
-            border-radius: 8px;
+            user-select: none;
+            -webkit-tap-highlight-color: transparent;
         }
-        .menu-item:hover {
-            background: rgba(0, 240, 255, 0.15);
+        .menu-item:hover,
+        .menu-item:active {
+            background: rgba(0, 240, 255, 0.18);
+            border-color: rgba(0, 240, 255, 0.55);
             color: #fff;
-            transform: translateX(4px);
         }
         .menu-item .pump {
             color: #00f0ff;
             font-weight: bold;
+            flex-shrink: 0;
         }
         .menu-item.active {
+            background: rgba(0, 240, 255, 0.22);
+            border-color: #00f0ff;
             color: #fff;
             text-shadow: 0 0 10px #00f0ff;
-            transform: scale(1.05);
-            margin-left: 10px;
+            box-shadow: 0 0 14px rgba(0, 240, 255, 0.28);
         }
         .menu-item.unavailable {
             opacity: 0.45;
             text-decoration: line-through;
             cursor: not-allowed;
         }
+        #drink-menu.busy .menu-item.active {
+            opacity: 1;
+        }
+        #drink-menu.busy .menu-item:not(.active) {
+            opacity: 0.45;
+            pointer-events: none;
+            cursor: wait;
+        }
 
-        /* Responsive Layout */
-        @media (max-width: 600px) {
-            #drink-menu {
-                left: 10px;
-                bottom: 110px;
-                padding: 15px;
-                font-size: 0.8rem;
-            }
-            .subtitle-box {
-                min-height: 80px;
-                max-width: 600px;
-                text-align: center;
-                background: rgba(255,255,255,0.05);
-                padding: 15px 30px;
-                border-radius: 20px;
-                backdrop-filter: blur(10px);
-            }
+        .subtitle-box {
+            width: 100%;
+            min-height: 46px;
+            max-height: 76px;
+            text-align: center;
+            background: rgba(255,255,255,0.05);
+            border: 1px solid rgba(255,255,255,0.1);
+            padding: 8px 16px;
+            border-radius: 14px;
+            backdrop-filter: blur(8px);
+            flex-shrink: 0;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            overflow: hidden;
         }
         #subtitle-text {
-            font-size: 1.3rem;
-            line-height: 1.5;
+            margin: 0;
+            font-size: 1.05rem;
+            line-height: 1.35;
             color: #eee;
+            display: -webkit-box;
+            -webkit-line-clamp: 2;
+            -webkit-box-orient: vertical;
+            overflow: hidden;
         }
 
-        .controls {
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            position: relative;
-            margin-top: 10px;
-        }
-
-        /* Orbe Central PTT */
-        #btn-ptt {
-            width: auto;
-            height: 60px;
-            padding: 0 30px;
-            border-radius: 30px;
-            border: none;
-            background: radial-gradient(circle at 30% 30%, #00f0ff, #0088ff);
-            cursor: pointer;
-            box-shadow: 0 0 20px rgba(0, 240, 255, 0.5), inset 0 0 10px rgba(255,255,255,0.5);
-            transition: all 0.3s;
-            outline: none;
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            font-size: 1.2rem;
-            font-weight: bold;
-            color: #fff;
-            text-transform: uppercase;
-        }
-        
-        @keyframes pulse {
-            0% { box-shadow: 0 0 0 0 rgba(255, 51, 102, 0.7); }
-            70% { box-shadow: 0 0 0 30px rgba(255, 51, 102, 0); }
-            100% { box-shadow: 0 0 0 0 rgba(255, 51, 102, 0); }
-        }
-
-        #btn-ptt.listening {
-            background: radial-gradient(circle at 30% 30%, #ff3366, #ff0055);
-            animation: pulse 1.5s infinite;
-            transform: scale(1.1);
-            box-shadow: 0 0 30px rgba(255, 51, 102, 0.8), inset 0 0 10px rgba(255,255,255,0.3);
-        }
-        
-        #btn-ptt.processing {
-            background: radial-gradient(circle at 30% 30%, #b200ff, #7700cc);
-            transform: scale(1.05);
-        }
-
-        /* Botón secundario Visión */
-        #btn-vision {
-            position: absolute;
-            right: -80px;
-            width: 50px;
-            height: 50px;
-            border-radius: 50%;
-            background-color: transparent;
-            border: 2px solid rgba(255, 255, 255, 0.2);
-            color: rgba(255, 255, 255, 0.6);
-            cursor: pointer;
-            transition: all 0.3s;
-            outline: none;
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            font-size: 1.2rem;
-        }
-        #btn-vision:hover {
-            border-color: #b200ff;
-            color: #b200ff;
-            box-shadow: 0 0 15px rgba(178, 0, 255, 0.4);
-            transform: scale(1.1);
-        }
         @keyframes breathing {
             0% { transform: scale(1); box-shadow: 0 0 30px rgba(178, 0, 255, 0.4); }
-            50% { transform: scale(1.02); box-shadow: 0 0 50px rgba(178, 0, 255, 0.8); }
+            50% { transform: scale(1.015); box-shadow: 0 0 46px rgba(178, 0, 255, 0.8); }
             100% { transform: scale(1); box-shadow: 0 0 30px rgba(178, 0, 255, 0.4); }
         }
         .thinking-animation {
             animation: breathing 2s ease-in-out infinite;
         }
-        #test-panel {
-            position: fixed; right: 14px; bottom: 14px; z-index: 50;
-            display: flex; gap: 6px; align-items: center;
-            background: rgba(0,0,0,0.45); padding: 6px; border-radius: 24px;
-            border: 1px solid rgba(255,255,255,0.12); opacity: 0.55; transition: opacity .2s;
+
+        /* Barra inferior de acciones rápidas táctiles (sin emojis rotos) */
+        .kiosk-actions {
+            display: grid;
+            grid-template-columns: 1.4fr 1fr;
+            gap: 8px;
+            width: 100%;
+            flex-shrink: 0;
         }
-        #test-panel:hover, #test-panel.active { opacity: 1; }
-        #test-panel button {
-            width: 38px; height: 38px; border-radius: 50%; border: 1px solid rgba(255,255,255,0.25);
-            background: transparent; color: #fff; font-size: 1.05rem; cursor: pointer;
+        #btn-kiosk-stop,
+        #btn-kiosk-admin {
+            height: 44px;
+            border-radius: 10px;
+            font-family: 'Orbitron', sans-serif;
+            font-size: 0.78rem;
+            font-weight: 700;
+            letter-spacing: 1px;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            text-decoration: none;
+            user-select: none;
+            -webkit-tap-highlight-color: transparent;
+            transition: all 0.2s;
         }
-        #test-panel button.on { background: #ff3366; border-color: #ff3366; box-shadow: 0 0 12px #ff3366; }
-        #btn-wake.on { background: #00aa66; border-color: #00ff88; box-shadow: 0 0 12px #00ff88; }
-        #test-input {
-            width: 0; padding: 0; border: none; outline: none; background: rgba(255,255,255,0.08);
-            color: #fff; border-radius: 16px; height: 32px; transition: width .2s, padding .2s;
+        #btn-kiosk-stop {
+            border: 1px solid rgba(255, 51, 102, 0.7);
+            background: rgba(255, 51, 102, 0.16);
+            color: #ff6b8b;
         }
-        #test-panel:hover #test-input, #test-input:focus { width: 180px; padding: 0 10px; }
+        #btn-kiosk-stop:active {
+            background: #ff3366;
+            color: #fff;
+        }
+        #btn-kiosk-admin {
+            border: 1px solid rgba(0, 240, 255, 0.45);
+            background: rgba(0, 240, 255, 0.08);
+            color: #00f0ff;
+        }
+        #btn-kiosk-admin:active {
+            background: rgba(0, 240, 255, 0.25);
+            color: #fff;
+        }
         #test-status {
-            position: absolute; bottom: 52px; right: 0; white-space: nowrap;
-            font-size: .75rem; color: #aaa; text-shadow: 0 0 4px #000;
+            width: 100%;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            font-size: .75rem;
+            color: #00f0ff;
+            text-align: center;
+        }
+        #test-status:empty { display: none; }
+
+        /* Celulares en orientación vertical: avatar arriba, menú táctil abajo */
+        @media (max-width: 700px) and (orientation: portrait) {
+            body {
+                height: auto;
+                min-height: 100vh;
+                overflow-y: auto;
+            }
+            .kiosk-layout {
+                grid-template-columns: 1fr;
+                grid-template-rows: auto auto;
+                height: auto;
+                min-height: 100vh;
+            }
+            .avatar-stage {
+                order: -1;
+                min-height: 46vh;
+            }
+            .avatar-container {
+                max-height: 40vh;
+            }
+            .menu-item {
+                min-height: 46px;
+                font-size: 0.92rem;
+            }
         }
     </style>
 </head>
 <body>
     <div id="particles-bg"></div>
-    
-    <!-- Drink Menu Overlay (Táctil / Clicable para competencia) -->
-    <div id="drink-menu">
-        <div class="menu-title">Drinks Menu (Toca para pedir)</div>
-        <div class="menu-item" id="menu-paloma" data-drink="Paloma">
-            <span>Paloma</span> <span class="pump">[1]</span>
-        </div>
-        <div class="menu-item" id="menu-margarita" data-drink="Margarita con toronja">
-            <span>Margarita con toronja</span> <span class="pump">[2]</span>
-        </div>
-        <div class="menu-item" id="menu-citrus" data-drink="Tequila Citrus">
-            <span>Tequila Citrus</span> <span class="pump">[3]</span>
-        </div>
-        <div class="menu-item" id="menu-paloma-dulce" data-drink="Paloma Dulce">
-            <span>Paloma Dulce</span> <span class="pump">[4]</span>
-        </div>
-    </div>
-    
-    <!-- Eliminamos el video oculto y canvas ya que usaremos la cámara local de la laptop -->
-    <div class="mia-container">
-        <div id="unlock-overlay">
-    <h2>Toca la pantalla para iniciar MIA</h2>
-    <span>(Esto desbloquea el sistema de audio)</span>
-</div>
 
-<div class="header">
-    <div class="status-dot" id="status-dot"></div>
-    <div class="status-text" id="status-label">Conectando...</div>
-</div>
-        <!-- Renderizado de Avatar en Imagen PNG -->
-        <div class="avatar-container" id="mia-face">
-            <img id="avatar-img" src="/static/avatars/neutral.png" alt="MIA Avatar">
-        </div>
-
-        <div class="status-panel">
-            <h2 id="state-text">DURMIENDO</h2>
-        </div>
-
-        <div class="subtitle-box" id="subtitle-box">
-            <p id="subtitle-text">...</p>
-        </div>
-    
-    <!-- Panel de pruebas y control rápido de competencia -->
-    <div id="test-panel">
-        <button id="btn-mic" title="Clic para hablar">🎤</button>
-        <button id="btn-wake" title="Escucha continua de 'Hey MIA'">👂</button>
-        <button id="btn-eye" title="Activar cámara espía USB-C (¿Qué ves?)">👁️</button>
-        <button id="btn-reset" title="Nuevo cliente (Reiniciar sesión)">🔄</button>
-        <input id="test-input" type="text" placeholder="Escribe a MIA…" autocomplete="off">
-        <div id="test-status"></div>
+    <div id="unlock-overlay">
+        <h2>Toca la pantalla para iniciar MIA</h2>
+        <span>(Esto desbloquea el sistema de audio)</span>
     </div>
 
-    <!-- SOCKET IO -->
-    <script src="https://cdnjs.cloudflare.com/ajax/libs/socket.io/4.0.1/socket.io.js"></script>
+    <div class="kiosk-layout">
+        <!-- Columna izquierda: Estado, Menú táctil grande y Panel de control -->
+        <aside class="sidebar-panel">
+            <div class="header">
+                <div class="status-dot" id="status-dot"></div>
+                <div class="status-text" id="status-label">Conectando...</div>
+                <button type="button" id="btn-exit-kiosk" title="Salir de pantalla completa">✕</button>
+            </div>
+
+            <!-- Drink Menu (Táctil / Clicable) -->
+            <div id="drink-menu">
+                <div class="menu-title">Drinks Menu (Toca para pedir)</div>
+                <div class="menu-item" id="menu-paloma" data-drink="Paloma">
+                    <span>Paloma</span> <span class="pump">[1]</span>
+                </div>
+                <div class="menu-item" id="menu-margarita" data-drink="Margarita con toronja">
+                    <span>Margarita con toronja</span> <span class="pump">[2]</span>
+                </div>
+                <div class="menu-item" id="menu-citrus" data-drink="Tequila Citrus">
+                    <span>Tequila Citrus</span> <span class="pump">[3]</span>
+                </div>
+                <div class="menu-item" id="menu-paloma-dulce" data-drink="Paloma Dulce">
+                    <span>Paloma Dulce</span> <span class="pump">[4]</span>
+                </div>
+            </div>
+
+            <!-- Acciones rápidas táctiles (sin emojis rotos) -->
+            <div id="test-status"></div>
+            <div class="kiosk-actions">
+                <button type="button" id="btn-kiosk-stop" title="Parada de emergencia inmediata">PARAR</button>
+                <a href="/admin" id="btn-kiosk-admin" title="Panel de calibración Admin">ADMIN</a>
+            </div>
+        </aside>
+
+        <!-- Columna derecha: Avatar libre de overlays + Estado + Subtítulos -->
+        <main class="mia-container avatar-stage">
+            <div class="avatar-container" id="mia-face">
+                <img id="avatar-img" src="/static/avatars/neutral.png" alt="MIA Avatar">
+            </div>
+
+            <div class="status-panel">
+                <h2 id="state-text">DURMIENDO</h2>
+            </div>
+
+            <div class="subtitle-box" id="subtitle-box">
+                <p id="subtitle-text">...</p>
+            </div>
+        </main>
+    </div>
+
+    <!-- SOCKET IO LOCAL (100% offline, sin CDN) -->
+    <script src="/static/socket.io.min.js"></script>
 
     <script>
         const _urlParams = new URLSearchParams(window.location.search);
@@ -395,16 +487,31 @@
             '/static/avatars/pensando3.jpeg',
             '/static/avatars/pensando4.jpeg'
         ];
+        // Precargar avatares en caché de memoria para evitar peticiones HTTP 206 continuas durante lip-sync
+        const preloadedAvatars = Array.from(new Set([...Object.values(imgMap), ...thinkingFrames])).map((src) => {
+            const img = new Image();
+            img.src = src;
+            return img;
+        });
+
+        function setAvatarSrc(path) {
+            if (!path) return;
+            const resolvedUrl = new URL(path, window.location.origin).href;
+            if (avatarImg.src !== resolvedUrl) {
+                avatarImg.src = path;
+            }
+        }
+
         let currentThinkingFrame = 0;
         let thinkingInterval = null;
 
         function startThinkingAnimation() {
             stopThinkingAnimation();
-            avatarImg.src = thinkingFrames[0];
+            setAvatarSrc(thinkingFrames[0]);
             currentThinkingFrame = 1;
             avatarImg.classList.add('thinking-animation');
             thinkingInterval = setInterval(() => {
-                avatarImg.src = thinkingFrames[currentThinkingFrame];
+                setAvatarSrc(thinkingFrames[currentThinkingFrame]);
                 currentThinkingFrame = (currentThinkingFrame + 1) % thinkingFrames.length;
             }, 600);
         }
@@ -547,9 +654,8 @@
                         targetImg = frames.closed;
                     }
                     
-                    const expectedUrl = window.location.origin + targetImg;
-                    if (avatarImg.src !== expectedUrl) {
-                        avatarImg.src = targetImg;
+                    setAvatarSrc(targetImg);
+                    if (avatarImg.style.transform !== targetTransform) {
                         avatarImg.style.transform = targetTransform;
                     }
                     lastImageUpdateTime = now;
@@ -574,7 +680,7 @@
                     stopSpeechMouthAnimation();
                     return;
                 }
-                avatarImg.src = seq[idx % seq.length];
+                setAvatarSrc(seq[idx % seq.length]);
                 idx++;
             }, 130);
         }
@@ -597,7 +703,7 @@
                 monitorInterval = null;
             }
             const frames = getSpeakingFrames(currentEmotion);
-            avatarImg.src = frames.closed;
+            setAvatarSrc(frames.closed);
             avatarImg.style.transform = 'scaleY(1) translateY(0)';
         }
 
@@ -605,10 +711,10 @@
         function scheduleBlink() {
             if (!isTalking && (stateText.textContent === 'DURMIENDO' || currentEmotion === 'neutral' || currentEmotion === 'feliz')) {
                 const previousSrc = avatarImg.src;
-                avatarImg.src = imgMap.blink;
+                setAvatarSrc(imgMap.blink);
                 setTimeout(() => {
                     if (!isTalking && (stateText.textContent === 'DURMIENDO' || currentEmotion === 'neutral' || currentEmotion === 'feliz')) {
-                        avatarImg.src = previousSrc;
+                        setAvatarSrc(previousSrc);
                     }
                 }, 150);
             }
@@ -653,6 +759,7 @@
 
                 case 'idle':
                     isPreparingDrink = false;
+                    document.getElementById('drink-menu')?.classList.remove('busy');
                     document.querySelectorAll('.menu-item').forEach(el => el.classList.remove('active'));
                     stateText.textContent = 'DURMIENDO';
                     stateText.style.color = '#444';
@@ -667,6 +774,7 @@
 
                 case 'preparing_drink':
                     isPreparingDrink = true;
+                    document.getElementById('drink-menu')?.classList.add('busy');
                     stateText.textContent = 'PREPARANDO';
                     stateText.style.color = '#ff8800';
                     subtitleText.textContent = 'Preparando: ' + text;
@@ -881,18 +989,26 @@
         const btnEye = document.getElementById('btn-eye');
         const btnReset = document.getElementById('btn-reset');
 
-        // Pedidos táctiles con 1 toque desde el menú en pantalla (dinámico o estático)
+        // Pedidos táctiles directos (1 toque) con protección anti doble-toque y mismo flujo que App/Voz
+        let lastMenuTapAt = 0;
         function bindMenuClicks() {
             document.querySelectorAll('.menu-item[data-drink]').forEach((item) => {
                 if (item.classList.contains('unavailable')) return;
                 item.onclick = () => {
+                    const now = Date.now();
+                    if (isPreparingDrink) {
+                        if (testStatus) testStatus.textContent = '⏳ Robot sirviendo otra bebida...';
+                        return;
+                    }
+                    if ((now - lastMenuTapAt) < 2500) return;
+                    const drink = (item.getAttribute('data-drink') || '').trim();
                     const slotId = item.getAttribute('data-id');
-                    const drink = item.getAttribute('data-drink');
-                    const cmdText = slotId ? ('sírveme el cóctel ' + slotId) : ('prepara una ' + drink);
+                    if (!drink) return;
+                    lastMenuTapAt = now;
                     unlockAudio();
-                    socket.emit('user_command', { text: cmdText });
+                    socket.emit('order_drink', { drink: drink, id: slotId });
                     if (testStatus) {
-                        testStatus.textContent = '🍹 Pedido: ' + (drink || cmdText);
+                        testStatus.textContent = '🍹 Pedido: ' + drink;
                         setTimeout(() => { if (testStatus.textContent.startsWith('🍹')) testStatus.textContent = ''; }, 3000);
                     }
                 };
@@ -945,6 +1061,61 @@
                 if (testStatus) {
                     testStatus.textContent = '🔄 Nuevo cliente listo';
                     setTimeout(() => { if (testStatus.textContent.startsWith('🔄')) testStatus.textContent = ''; }, 3000);
+                }
+            });
+        }
+
+        const btnKioskStop = document.getElementById('btn-kiosk-stop');
+        if (btnKioskStop) {
+            btnKioskStop.addEventListener('click', async () => {
+                try {
+                    const res = await fetch('/api/admin/emergency_stop', {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({})
+                    });
+                    if (!res.ok) {
+                        const pin = prompt('Ingresa PIN de operador (1234):');
+                        if (pin) {
+                            await fetch('/api/admin/emergency_stop', {
+                                method: 'POST',
+                                headers: { 'Content-Type': 'application/json' },
+                                body: JSON.stringify({ pin: pin.trim() })
+                            });
+                        }
+                    }
+                    if (testStatus) {
+                        testStatus.textContent = 'Parada de emergencia activada';
+                        setTimeout(() => { if (testStatus.textContent.startsWith('Parada')) testStatus.textContent = ''; }, 3000);
+                    }
+                } catch (e) {
+                    console.warn('Error en parada de emergencia:', e);
+                }
+            });
+        }
+
+        const btnExitKiosk = document.getElementById('btn-exit-kiosk');
+        if (btnExitKiosk) {
+            btnExitKiosk.addEventListener('click', async () => {
+                if (!confirm('¿Salir de pantalla completa y volver al escritorio?')) return;
+                try {
+                    const res = await fetch('/api/kiosk/exit', {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({})
+                    });
+                    if (!res.ok) {
+                        const pin = prompt('Ingresa PIN de operador (1234):');
+                        if (pin) {
+                            await fetch('/api/kiosk/exit', {
+                                method: 'POST',
+                                headers: { 'Content-Type': 'application/json' },
+                                body: JSON.stringify({ pin: pin.trim() })
+                            });
+                        }
+                    }
+                } catch (e) {
+                    console.warn('Error saliendo del kiosko:', e);
                 }
             });
         }

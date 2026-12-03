@@ -1,0 +1,136 @@
+{
+  "config": {
+    "pumps": {
+      "pump_1": {
+        "active": true,
+        "flow_ml_s": 2.5,
+        "id": "pump_1",
+        "ingredient": "Refresco de toronja (Witi)",
+        "name": "Bomba 3",
+        "pin": 19
+      },
+      "pump_2": {
+        "active": true,
+        "flow_ml_s": 2.5,
+        "id": "pump_2",
+        "ingredient": "Jugo de limon",
+        "name": "Bomba 1",
+        "pin": 6
+      },
+      "pump_3": {
+        "active": true,
+        "flow_ml_s": 2.5,
+        "id": "pump_3",
+        "ingredient": "Tequila",
+        "name": "Bomba 2",
+        "pin": 13
+      },
+      "pump_4": {
+        "active": true,
+        "flow_ml_s": 2.5,
+        "id": "pump_4",
+        "ingredient": "Licor de naranja",
+        "name": "Bomba 4",
+        "pin": 5
+      },
+      "rail_motor": {
+        "active": true,
+        "flow_ml_s": 12.5,
+        "id": "rail_motor",
+        "ingredient": "Motor de Movimiento (Riel)",
+        "is_rail": true,
+        "name": "Riel del Vaso",
+        "pin": 26
+      }
+    },
+    "recipes": {
+      "receta_1": {
+        "active": true,
+        "color": "#00f0ff",
+        "description": "El clasico refrescante mexicano con toronja y limon",
+        "emoji": "🍹",
+        "id": "receta_1",
+        "ingredients": {
+          "pump_1": 15,
+          "pump_2": 15,
+          "pump_3": 15
+        },
+        "name": "Paloma"
+      },
+      "receta_2": {
+        "active": true,
+        "badge": "2",
+        "color": "#00ff88",
+        "description": "Variante citrica de la margarita con toronja y licor de naranja",
+        "emoji": "🍸",
+        "id": "receta_2",
+        "ingredients": {
+          "pump_1": 20,
+          "pump_2": 15,
+          "pump_3": 15,
+          "pump_4": 15
+        },
+        "name": "Margarita con toronja"
+      },
+      "receta_3": {
+        "active": true,
+        "badge": "3",
+        "color": "#ffea00",
+        "description": "Trago directo con tequila, licor de naranja y limon",
+        "emoji": "🍋",
+        "id": "receta_3",
+        "ingredients": {
+          "pump_2": 15,
+          "pump_3": 15,
+          "pump_4": 15
+        },
+        "name": "Tequila Citrus"
+      },
+      "receta_4": {
+        "active": true,
+        "badge": "4",
+        "color": "#ff00bb",
+        "description": "Version mas dulce y aromatica de la paloma",
+        "emoji": "🍓",
+        "id": "receta_4",
+        "ingredients": {
+          "pump_1": 15,
+          "pump_2": 10,
+          "pump_3": 15,
+          "pump_4": 15
+        },
+        "name": "Paloma Dulce"
+      }
+    }
+  },
+  "dispenser": {
+    "heartbeat": {
+      "hardware_active": true,
+      "is_busy": false,
+      "online": true,
+      "timestamp": 1795486980641
+    },
+    "manual_test": {
+      "completed_at": 1795459983415,
+      "duration_seconds": 0.8,
+      "id": "test_rail_1795459980677",
+      "pump": "rail_motor",
+      "status": "completed",
+      "timestamp": 1795459980677
+    },
+    "order": {
+      "completed_at": 1795460066843,
+      "drink": "Margarita con toronja",
+      "id": "ord_1795460032514",
+      "status": "completed",
+      "timestamp": 1795460032514
+    },
+    "telemetry": {
+      "action": "¡Margarita con toronja servida con éxito!",
+      "status": "idle",
+      "step": 0,
+      "timestamp": 1795460066990,
+      "total_steps": 0
+    }
+  }
+}

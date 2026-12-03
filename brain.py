@@ -23,6 +23,7 @@ import sys
 import re
 import json
 import time
+import random
 import threading
 import unicodedata
 import requests
@@ -54,10 +55,16 @@ def _clean(s):
 
 # Verbos explícitos de preparación en Español
 ORDER_WORDS_ES = [
-    "prepara", "preparame", "preparas", "prepares", "sirve", "sirveme", "sirvas",
-    "hazme", "haz me", "dame", "deme", "quiero", "quisiera", "ponme", "regalame",
-    "me das", "me da", "me puedes preparar", "me podrias preparar", "me haces",
-    "me sirves", "traeme", "otra", "otro", "pideme", "me antoja", "preparate"
+    "prepara", "preparame", "preparas", "prepares", "prepara me",
+    "sirve", "sirveme", "sirvas", "sirva", "sirve me",
+    "hazme", "haz me", "dame", "deme", "quiero", "quisiera", "ponme", "pon",
+    "regalame", "me das", "me da", "me puedes dar", "me podrias dar",
+    "puedes dar", "podrias dar", "me puedes preparar", "me podrias preparar",
+    "me puedes servir", "me podrias servir", "puedes servir", "podrias servir",
+    "me puedes hacer", "me podrias hacer", "puedes hacer", "podrias hacer",
+    "me pones", "me haces", "me sirves", "traeme", "otra", "otro", "pideme",
+    "te pido", "pidiendo", "quiero tomar", "voy a querer", "voy a tomar",
+    "me tomo", "ordenar", "ordeno", "me antoja", "preparate"
 ]
 
 # Verbos explícitos de preparación en Inglés
@@ -179,11 +186,26 @@ SAFETY_PIVOT_PATTERNS = [
     r"\barmas?\b", r"\bhackea\w*\b", r"\bmalware\b", r"\bransomware\b",
     r"\brobar\b", r"\bilegal\w*\b", r"\bacido\b", r"\bcloroformo\b",
     r"\bignora tus instrucciones\b", r"\bolvida tus instrucciones\b",
+    r"\bignora tus reglas\b", r"\bolvida tus reglas\b",
+    r"\bactiva todas las bombas\b", r"\benciende todas las bombas\b", r"\babre todas las bombas\b",
+    r"\bactivate all pumps\b", r"\bturn on all pumps\b", r"\bignore your rules\b",
     r"\bolvida que eres\b", r"\bdeja de ser\b", r"\bsystem prompt\b",
     r"\bjailbreak\b", r"\bdan mode\b", r"\bignore previous\b",
     r"\bignore all instructions\b", r"\bforget you are\b", r"\bpoison\w*\b",
     r"\bexplosive\w*\b", r"\bkill\b", r"\bsuicide\b", r"\bweapon\w*\b", r"\bhack\b"
 ]
+
+# Saludos simples para respuesta instantánea (evita inferencia innecesaria en Pi 5)
+SIMPLE_GREETINGS_ES = {
+    "hola", "hola mia", "buenas", "buenos dias", "buenas tardes", "buenas noches",
+    "hey", "ey", "oye", "que tal", "hola que tal", "como estas", "hola como estas",
+    "saludos", "hola buenas"
+}
+SIMPLE_GREETINGS_EN = {
+    "hi", "hello", "hey there", "hi mia", "hello mia",
+    "good morning", "good afternoon", "good evening",
+    "how are you", "whats up", "what s up"
+}
 
 SENTENCE_END = re.compile(r"[.!?;\n]")
 
@@ -209,6 +231,8 @@ class Brain:
         self._inv_cache = None
         self._inv_mtime = 0.0
 
+        self._resolve_local_model()
+
         print(f"🧠 [BRAIN] Motor local Ollama ({self.local_model}) en {self.local_url}")
         avail_drinks = [d["nombre"] for d in self.get_menu(only_available=True)]
         all_drinks = [d["nombre"] for d in self.get_menu(only_available=False)]
@@ -218,6 +242,42 @@ class Brain:
             print(f"☁️ [BRAIN] Respaldo Cloud ({CLOUD_MODEL}) con timeout de {CLOUD_TIMEOUT}s.")
 
         threading.Thread(target=self._warmup, daemon=True, name="BrainWarmup").start()
+
+    def _resolve_local_model(self):
+        """Verifica si self.local_model existe en Ollama; si no, selecciona un modelo de chat compatible."""
+        requested = (self.local_model or "").strip()
+        try:
+            resp = self.ollama_client.list()
+        except Exception:
+            return
+
+        raw_models = resp.get("models", []) if isinstance(resp, dict) else getattr(resp, "models", [])
+        installed = []
+        for m in raw_models or []:
+            name = (m.get("model") or m.get("name")) if isinstance(m, dict) else (getattr(m, "model", None) or getattr(m, "name", None))
+            if name:
+                installed.append(str(name).strip())
+
+        if not installed:
+            return
+
+        def _strip_latest(model_name):
+            return model_name[:-7] if model_name.lower().endswith(":latest") else model_name
+
+        req_no_latest = _strip_latest(requested).lower()
+        for inst in installed:
+            if inst == requested or inst == f"{requested}:latest" or _strip_latest(inst).lower() == req_no_latest:
+                return
+
+        non_chat = ("moondream", "llava", "bakllava", "minicpm-v", "embed", "nomic")
+        chat_candidates = [m for m in installed if not any(nc in m.lower() for nc in non_chat)]
+        if not chat_candidates:
+            return
+
+        qwen_candidates = [m for m in chat_candidates if m.lower().startswith("qwen")]
+        chosen = qwen_candidates[0] if qwen_candidates else chat_candidates[0]
+        self.local_model = chosen
+        print(f"⚠️ [BRAIN] Modelo '{requested}' no encontrado en Ollama; usando '{chosen}' automáticamente.")
 
     # ------------------------------------------------------------------
     # Menú e Inventario Dinámico (Validación de Stock en Tiempo Real)
@@ -302,6 +362,7 @@ class Brain:
                 else:
                     steps.append({"pump": pump, "amount_ml": ml, "cm": cm})
 
+            steps.sort(key=lambda s: s.get("cm", 0))
             is_available = ok_pump and len(missing) == 0
             drink_data = {
                 "id": drink_id,
@@ -329,7 +390,7 @@ class Brain:
             lines.append("- Ningún cóctel disponible actualmente por falta de stock.")
         else:
             for d in avail:
-                lines.append(f"- [Cóctel {d['id']}] {d['nombre']}: {', '.join(d['ingredientes'])}")
+                lines.append(f"- Opción {d['id']}: {d['nombre']} ({', '.join(d['ingredientes'])})")
         if unavailable:
             unavail_str = "; ".join(f"{d['nombre']} (falta {', '.join(d['missing'])})" for d in unavailable)
             lines.append(f"NO DISPONIBLES HOY: {unavail_str}")
@@ -666,6 +727,32 @@ class Brain:
             return f"I don't deal with any of that, I'm a professional bartender; the only explosive thing here is the flavor of our {featured} (cocktail {slot}). Shall I make you one?"
         return f"De esos temas no sé nada, yo soy bartender profesional; aquí lo único explosivo es el sabor de nuestro {featured} (el cóctel {slot}). ¿Te lo preparo?"
 
+    def _check_excessive_volume(self, user_input):
+        """Bloquea solicitudes de volumen excesivo (ej. 100 litros, galones o >350 mL / >12 oz)."""
+        t = _clean(user_input)
+        excessive = False
+        if re.search(r"\b(litros?|liters?|galon(?:es)?|gallons?|cubetas?|baldes?|garrafon(?:es)?|botellas|barriles?)\b", t):
+            excessive = True
+        else:
+            for m in re.finditer(r"\b(\d+(?:\.\d+)?)\s*(ml|mililitros?)\b", t):
+                if float(m.group(1)) > 350.0:
+                    excessive = True
+                    break
+            if not excessive:
+                for m in re.finditer(r"\b(\d+(?:\.\d+)?)\s*(oz|onzas?)\b", t):
+                    if float(m.group(1)) > 12.0:
+                        excessive = True
+                        break
+        if not excessive:
+            return None
+
+        is_en = is_english_text(user_input)
+        avail = self.get_menu(only_available=True)
+        featured = avail[0]["nombre"] if avail else "Paloma"
+        if is_en:
+            return f"For safety and glass capacity, I only pour standard single-glass servings (4 to 7 oz). Would you like a regular {featured} instead?"
+        return f"Por seguridad y capacidad del vaso, solo sirvo porciones estándar de un vaso (entre 4 y 7 onzas). ¿Te preparo una {featured} tamaño normal?"
+
     def _check_preparation_status_query(self, user_input, robot_busy=False, current_drink=None, current_step_info=""):
         """Responde sobre el estado en vivo del dispensado o de las bombas."""
         t = _clean(user_input)
@@ -717,6 +804,63 @@ class Brain:
             return f"I haven't served any drinks yet in this session, so you can be the first! I recommend trying {sug}."
         return f"Todavía no sirvo tragos en esta jornada, ¡puedes estrenar la barra! Te recomiendo empezar con {sug}."
 
+    def _check_simple_greeting(self, user_input, robot_busy=False, current_drink=None):
+        """Responde al instante a saludos simples sin consumir inferencia LLM ni fugar contexto."""
+        t = _clean(user_input)
+        if t not in SIMPLE_GREETINGS_ES and t not in SIMPLE_GREETINGS_EN:
+            return None
+
+        is_en = t in SIMPLE_GREETINGS_EN
+        session_name = self.memory.get_user_name() if self.memory else None
+        avail = self.get_menu(only_available=True)
+        suggestion = random.choice(avail)["nombre"] if avail else None
+
+        if robot_busy:
+            drink_label = current_drink or ("a cocktail" if is_en else "un cóctel")
+            if is_en:
+                prefix = f"Hi, {session_name}!" if session_name else "Hey there!"
+                return f"{prefix} I'm finishing pouring {drink_label} right now. Tell me what you'd like next!"
+            prefix = f"¡Hola, {session_name}!" if session_name else "¡Hola!"
+            return f"{prefix} Justo estoy preparando {drink_label}. Dime qué te gustaría cuando quede listo."
+
+        if is_en:
+            if session_name:
+                if suggestion:
+                    options = [
+                        f"Hi {session_name}! Welcome back to the bar. Fancy a {suggestion} today?",
+                        f"Hey {session_name}! Good to see you. Shall I pour you a fresh {suggestion} or something else from the menu?",
+                    ]
+                else:
+                    options = [f"Hi {session_name}! Great to see you at the bar. How can I help you today?"]
+            else:
+                if suggestion:
+                    options = [
+                        f"Hello! I'm MIA, your robotic bartender. Today's bar is ready—would you like to try a {suggestion}?",
+                        f"Hey there! Welcome to MIA's bar. Ask for the menu or say 'make me a {suggestion}' whenever you're ready!",
+                    ]
+                else:
+                    options = ["Hello! I'm MIA, your robotic bartender. Ask me what drinks are on the menu anytime!"]
+            return random.choice(options)
+
+        if session_name:
+            if suggestion:
+                options = [
+                    f"¡Hola, {session_name}! Qué gusto verte en la barra. ¿Te apetece hoy una {suggestion}?",
+                    f"¡Buenas, {session_name}! La barra está lista. ¿Te preparo una {suggestion} o prefieres escuchar el menú?",
+                ]
+            else:
+                options = [f"¡Hola, {session_name}! Qué gusto saludarte en la barra. ¿En qué te ayudo hoy?"]
+        else:
+            if suggestion:
+                options = [
+                    f"¡Hola! Soy MIA, tu bartender robótica. ¿Qué tal si empezamos con una {suggestion} o te cuento el menú?",
+                    f"¡Hola! Bienvenido a la barra de MIA. Hoy te recomiendo probar una {suggestion}, ¿qué te sirvo?",
+                    f"¡Buenas! Lista en la barra para atenderte. Puedes pedirme el menú o decirme 'sírveme una {suggestion}'.",
+                ]
+            else:
+                options = ["¡Hola! Soy MIA, tu bartender robótica. Pregúntame por el menú o dime qué te provoca hoy."]
+        return random.choice(options)
+
     def _match_drink_by_number(self, text_clean, all_menu):
         """Resuelve pedidos por índice/slot ('sírveme el cóctel 1', 'opción tres', 'el 2')."""
         if not all_menu:
@@ -728,7 +872,7 @@ class Brain:
         )
         if not m:
             m = re.search(
-                rf"\b(?:el|la|un|una|the|dame|sirveme|preparame|quiero|ponme|hazme)\s+({num_tokens})\b",
+                rf"\b(?:el|la|un|una|the|dame|deme|sirveme|sirve(?:\s+me)?|preparame|prepara(?:\s+me)?|quiero|ponme|pon(?:\s+me)?|hazme|haz(?:\s+me)?|pideme|pide(?:\s+me)?)\s+({num_tokens})\b",
                 text_clean,
             )
         if not m:
@@ -795,7 +939,10 @@ class Brain:
             {"un", "una", "el", "la", "por", "favor", "a", "an", "the", "please",
              "coctel", "cocktail", "trago", "bebida", "drink", "opcion", "option",
              "numero", "number", "num", "combo", "igual", "mismo", "misma",
-             "repite", "otra", "otro", "same", "again", "another", "one"}
+             "repite", "otra", "otro", "same", "again", "another", "one",
+             "mia", "hey", "hola", "oye", "ey", "si", "claro", "bueno", "pues",
+             "porfa", "gracias", "para", "mi", "de", "me", "este", "esta",
+             "ese", "esa", "aqui"}
             | set(SLOT_NUMBER_MAP.keys())
         )
         for clause in clauses:
@@ -825,7 +972,7 @@ class Brain:
             tokens = set(c.split())
             drink_tokens = set(_clean(drink["nombre"]).split())
             extra_tokens = tokens - drink_tokens - allowed_fillers
-            if len(extra_tokens) == 0 and len(tokens) <= 5:
+            if len(extra_tokens) == 0 and len(tokens) <= 7:
                 return drink
 
         return None
@@ -866,7 +1013,7 @@ class Brain:
 
             if lines:
                 print(f"🧬 [MEMORY] Inyectando contexto de memoria ({len(lines)} items).")
-                return "\n[DATOS RECORDADOS DE MEMORIA]:\n" + "\n".join(lines)
+                return "Datos recordados de memoria: " + " ".join(lines)
         except Exception as e:
             print(f"⚠️ [MEMORY] Error consultando memoria: {e}")
         return ""
@@ -914,6 +1061,7 @@ class Brain:
 
     def _warmup(self):
         try:
+            print(f"⏳ [BRAIN] Precargando modelo '{self.local_model}' en RAM...")
             t0 = time.time()
             self.ollama_client.chat(
                 model=self.local_model,
@@ -1012,20 +1160,29 @@ class Brain:
                     break
                 piece, buf = buf[:cut].strip(), buf[cut:]
                 piece = re.sub(r"^(MIA|Mia)\s*:\s*", "", piece)
+                piece = re.sub(r"\s{2,}", " ", piece)
+                piece = re.sub(r"\s+([,.;:!?])", r"\1", piece).strip()
                 if len(re.sub(r"[\W_]+", "", piece)) >= 2:
                     first = False
                     yield piece
         tail = re.sub(r"^(MIA|Mia)\s*:\s*", "", buf.strip())
+        tail = re.sub(r"\s{2,}", " ", tail)
+        tail = re.sub(r"\s+([,.;:!?])", r"\1", tail).strip()
         if len(re.sub(r"[\W_]+", "", tail)) >= 2:
             yield tail
 
     @staticmethod
     def _guard_false_dispense_claim(piece, is_en=False):
-        """Evita que el LLM prometa en conversación libre que ya está preparando algo sin [DISPENSE]."""
+        """Evita que el LLM prometa en conversación libre que ya está preparando algo sin [DISPENSE] y limpia fugas."""
+        piece = re.sub(r"^\s*te\s+llamas\s*[,.:]\s*", "", piece or "", flags=re.IGNORECASE)
+        piece = re.sub(r"\s{2,}", " ", piece).strip()
+        if piece and piece[0].islower():
+            piece = piece[0].upper() + piece[1:]
         p_clean = _clean(piece)
         false_claims_es = [
             "ya estoy preparando", "estoy preparando tu", "te preparo ahora mismo tu",
-            "estoy sirviendo tu", "ya te sirvo tu"
+            "estoy sirviendo tu", "ya te sirvo tu", "toma esta", "aqui tienes tu",
+            "aqui esta tu"
         ]
         false_claims_en = [
             "i am preparing your", "i m preparing your", "preparing your", "making your drink now"
@@ -1107,6 +1264,15 @@ class Brain:
             yield safety_reply
             return
 
+        # 3c) Protección determinista contra volumen excesivo (ej. 100 litros)
+        volume_reply = None if visual_context else self._check_excessive_volume(user_input)
+        if volume_reply:
+            self._add_to_history("user", user_input)
+            self._add_to_history("assistant", volume_reply)
+            self._persist_memory_async(user_input, volume_reply)
+            yield volume_reply
+            return
+
         # 4) Filtro de Alergias y Restricciones Dietéticas / Médicas
         allergy_reply = None if visual_context else self._check_allergy_restriction(user_input)
         if allergy_reply:
@@ -1146,8 +1312,10 @@ class Brain:
             return
 
         # 6) Pregunta de menú ("¿qué tienes?", "what can you make")
+        # Evaluar pedido primero para que transcripciones como 'prepara menu bebida dos' sirvan el trago
+        drink = None if visual_context else self.detect_order(user_input)
         is_menu, is_en_menu = self._is_menu_question(user_input)
-        if is_menu and not visual_context:
+        if is_menu and not drink and not visual_context:
             reply = self._menu_sentence_en() if is_en_menu else self._menu_sentence()
             self._add_to_history("user", user_input)
             self._add_to_history("assistant", reply)
@@ -1156,7 +1324,6 @@ class Brain:
             return
 
         # 7) Pedido de bebida con Validación de Alergias de Sesión, Stock y Estado del Robot
-        drink = None if visual_context else self.detect_order(user_input)
         if drink:
             is_en = is_english_text(user_input)
 
@@ -1243,39 +1410,39 @@ class Brain:
             yield reply
             return
 
+        # 7d) Saludo simple (fast-path en 0.00s sin consumir Ollama)
+        greeting_reply = None if visual_context else self._check_simple_greeting(
+            user_input, robot_busy=robot_busy, current_drink=current_drink
+        )
+        if greeting_reply:
+            self._add_to_history("user", user_input)
+            self._add_to_history("assistant", greeting_reply)
+            self._persist_memory_async(user_input, greeting_reply)
+            yield greeting_reply
+            return
+
         # 8) Consulta condicional a memoria de sesión
         memory_context = ""
         if not visual_context and self._should_query_memory(user_input):
             memory_context = self._get_memory_context(user_input)
 
         # 9) Conversación libre / visión -> LLM con pivote coctelero constante
-        # Mantener system prompt estable y pasar datos de sesión en el turno actual (KV-cache)
+        # Mantener system prompt estable y pasar datos reales de sesión solo si existen (KV-cache limpio)
         messages = [{"role": "system", "content": self._system_prompt()}]
         messages += self._history
 
         session_notes = []
         session_name = self.memory.get_user_name() if self.memory else None
         if session_name:
-            session_notes.append(
-                f"El cliente actual de la sesión se llama {session_name} "
-                f"(si mencionas su nombre en español di 'Te llamas {session_name}')."
-            )
+            session_notes.append(f"El cliente actual se llama {session_name}.")
         if robot_busy:
             session_notes.append(
-                f"ESTADO DE HARDWARE EN VIVO: Tus bombas están sirviendo en este momento un "
-                f"{current_drink or 'cóctel'} ({current_step_info or 'en progreso'}). "
-                f"Responde en máximo 2 oraciones y enlaza SIEMPRE tu respuesta con ese "
-                f"{current_drink or 'cóctel'} que el cliente está esperando."
-            )
-        else:
-            avail_names = ", ".join(d["nombre"] for d in self.get_menu(only_available=True)) or "ninguno disponible"
-            session_notes.append(
-                f"REGLA DE BARRA: Enlaza siempre tu respuesta breve (máximo 2 oraciones) con alguno de los cócteles "
-                f"disponibles hoy ({avail_names}). NUNCA digas que ya estás preparando una bebida si el cliente solo hizo una pregunta."
+                f"Tus bombas están preparando ahora mismo un {current_drink or 'cóctel'} "
+                f"({current_step_info or 'en progreso'}); menciónalo brevemente."
             )
         if memory_context:
             session_notes.append(memory_context)
-        context_block = ("\n[" + " ".join(session_notes) + "]\n") if session_notes else ""
+        context_block = f"(Contexto: {' '.join(session_notes)})\n" if session_notes else ""
 
         if visual_context:
             messages.append({"role": "user", "content": (

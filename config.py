@@ -38,9 +38,9 @@ CLOUD_API_KEY = os.getenv("CLOUD_API_KEY") or os.getenv("GROQ_API_KEY") or ""
 CLOUD_MODEL = os.getenv("CLOUD_MODEL", "llama-3.1-8b-instant")
 
 # --- LLM Parameters ---
-LLM_CONTEXT_SIZE = 2048       # num_ctx en Ollama local
-LLM_TEMPERATURE = 0.5         # Precisión en respuestas y comandos
-LLM_MAX_TOKENS = 120          # Respuestas cortas = menos latencia en la Pi
+LLM_CONTEXT_SIZE = int(os.getenv("LLM_CONTEXT_SIZE", "1024"))       # num_ctx en Ollama local (1024 acelera el prompt eval en Pi 5)
+LLM_TEMPERATURE = float(os.getenv("LLM_TEMPERATURE", "0.6"))         # Equilibrio entre ingenio y precisión
+LLM_MAX_TOKENS = int(os.getenv("LLM_MAX_TOKENS", "75"))              # Respuestas cortas = menor latencia en Pi 5
 OLLAMA_KEEP_ALIVE = "60m"     # Mantener el modelo cargado en RAM (evita recarga de ~5-10s)
 BRAIN_TIMEOUT = 30            # Segundos máximo de espera para Ollama local
 
@@ -53,12 +53,12 @@ WAKEWORD_MODEL_PATH = os.getenv(
 WAKEWORD_THRESHOLD = float(os.getenv("WAKEWORD_THRESHOLD", "0.42"))  # Súbelo si se activa sola; bájalo si no escucha
 WAKEWORD_COOLDOWN = 2.0       # Segundos mínimos entre dos activaciones
 WAKE_WORD = "mia"
-VOSK_MODEL_PATH = os.getenv("VOSK_MODEL_PATH", os.path.join(os.path.dirname(__file__), "model"))
+VOSK_MODEL_PATH = os.getenv("VOSK_MODEL_PATH", os.path.join(os.path.dirname(__file__), "model_vosk"))
 VOSK_GRAMMAR = [
     "hey mia", "oye mia", "hola mia", "mia",
-    "prepara", "preparame", "sirve", "sirveme", "dame", "quiero", "ponme", "hazme",
+    "prepara", "me", "sirve", "dame", "quiero", "ponme", "hazme",
     "el", "la", "un", "una", "coctel", "trago", "bebida", "opcion", "numero",
-    "uno", "dos", "tres", "cuatro", "primero", "segundo", "tercero", "cuarto",
+    "uno", "dos", "tres", "cuatro", "primero", "primera", "segundo", "segunda", "tercero", "tercera", "cuarto", "cuarta",
     "paloma", "paloma dulce", "margarita", "margarita con toronja", "tequila citrus",
     "menu", "carta", "que tienes", "que hay", "otro igual", "lo mismo",
     "como te llamas", "quien eres", "como va mi trago", "que ves", "mira",
@@ -67,57 +67,85 @@ VOSK_GRAMMAR = [
 WAKE_PHRASES = ["hey mia", "oye mia", "ey mia", "hola mia", "mia", "hey mía", "oye mía", "mía"]
 
 # --- Hardware GPIO (Raspberry Pi 5 con gpiozero) ---
-# Driver L298N (Riel motor DC)
+# Driver L298N (Riel motor DC - Pin 36=GPIO16 rojo, Pin 38=GPIO20 café)
 GPIO_MOTOR_IN1 = 16
 GPIO_MOTOR_IN2 = 20
-GPIO_MOTOR_ENA = 21  # PWM
-MOTOR_VELOCIDAD = 1.0 # 0.0 a 1.0 (100% torque)
-SEGUNDOS_POR_CM = 0.08
+GPIO_MOTOR_ENA = 0    # Jumper físico de ENA puesto en el L298N -> 100% potencia fija (deja libre GPIO 21)
+MOTOR_VELOCIDAD = 1.0 # 0.0 a 1.0 (solo usado si GPIO_MOTOR_ENA > 0)
+SEGUNDOS_POR_CM = 0.068 # Calibración real con peso (vaso 100mL a 2/3 con hielo/líquido, ~3.75s en 55 cm)
+MOTOR_ARRANQUE_SEG = 0.08 # Compensación de fricción estática/arranque por cada parada del motor DC (NO modificar)
+MOTOR_FACTOR_RETROCESO = 0.88 # Factor de escala solo al retroceder hacia origen (1.0 desactiva; <1.0 si al retroceder se pasa)
+MOTOR_COMPENSACION_PESO_POR_100ML = 0.0 # 0.0 porque los tramos 0.80 / 1.00 / 0.70 ya fueron medidos con hielo + peso real
+MOTOR_HOMING_SEG = 0.0 # Desactivado sin final de carrera físico (evita trabar motor/fuente 12V contra el tope)
+MOTOR_HOMING_SIEMPRE = False # Activar solo si conectas interruptor final de carrera en GPIO_LIMIT_SWITCH
 
-# Bombas Peristálticas (Módulo de Relés activos en bajo)
-PUMPS_PINS = {
-    "pump_1": 19,
-    "pump_2": 6,
-    "pump_3": 13,
-    "pump_4": 5
+# Tiempos exactos calibrados desde origen (0 cm): g1=1.25, g2(sin B1)=1.80, g3=3.05, g4=3.75 (recorrido máximo).
+BOMBAS_TIEMPO_MOTOR_SEG = {
+    "pump_1": 1.25,   # 0 -> Pico 1 con hielo (1.25s)
+    "pump_2": 2.0,    # 0 -> Pico 2 directo con solo hielo (Tequila Citrus #3, sin quedarse corto)
+    "pump_3": 3.05,   # 0 -> Pico 3 (1.25 + 0.80 + 1.00 = 3.05s)
+    "pump_4": 3.75,   # 0 -> Pico 4 recorrido máximo (3.05 + 0.70 = 3.75s)
 }
+
+# Tramos exactos entre bombas ya medidos con hielo + peso del líquido dispensado por B1/B2.
+MOTOR_TRAMOS_SEG = {
+    "1_2": 0.85,      # De Pico 1 a Pico 2 con peso de B1 (calibración final verificada)
+    "2_3": 1.0,       # De Pico 2 a Pico 3 con peso
+    "3_4": 0.7,       # De Pico 3 a Pico 4 con peso
+}
+
+# Bombas Peristálticas (Módulo azul de 8 relés activos en bajo, K5..K8 de izquierda a derecha)
+PUMPS_PINS = {
+    "pump_1": 19,     # Pin 35 (Pico 1 - izquierda)
+    "pump_2": 6,      # Pin 31 (Pico 2)
+    "pump_3": 13,     # Pin 33 (Pico 3)
+    "pump_4": 21      # Pin 40 (Pico 4 - derecha)
+}
+BOMBAS_ML_POR_SEGUNDO = 40.0 # Flujo calibrado para bombas rápidas de dispensador de agua (ajustable en Admin: 0.5-60 mL/s)
+BOMBA_SEGUNDOS_CEBADO = 0.1  # Cebado mínimo para bombas rápidas (evita rebosar vaso con hielo)
+BOMBAS_SEGUNDOS_OVERRIDE = {
+    "pump_1": 0.0,    # Pon > 0 (ej. 5.0) para fijar segundos exactos de prueba/servido en bomba 1
+    "pump_2": 0.0,
+    "pump_3": 0.0,
+    "pump_4": 0.0,
+}
+DESCONTAR_INVENTARIO = os.getenv("MIA_DESCONTAR_INVENTARIO", "false").lower() in ("1", "true", "yes")
 
 # Botón PTT Físico (Hardware Activation) y Sensores Opcionales (0 = desactivado)
 GPIO_PIN_BUTTON = 26
 GPIO_LIMIT_SWITCH = int(os.getenv("GPIO_LIMIT_SWITCH", "0"))
 GPIO_CUP_SENSOR = int(os.getenv("GPIO_CUP_SENSOR", "0"))
 
-# Mapeo Físico de Bombas, Ingredientes y Posición en Riel (cm) - Calibración banco de pruebas real
+# Mapeo Físico de Bombas, Ingredientes y Posición en Riel (cm) - Riel ~60cm
 BOMBAS_CONFIG = {
-    "pump_1": {"ingrediente": "Refresco de toronja (Witi)", "cm": 9},
-    "pump_2": {"ingrediente": "Jugo de limón", "cm": 13},
-    "pump_3": {"ingrediente": "Tequila", "cm": 20},
-    "pump_4": {"ingrediente": "Licor de naranja", "cm": 27}
+    "pump_1": {"ingrediente": "Refresco de toronja (Witi)", "cm": 19},
+    "pump_2": {"ingrediente": "Jugo de limón", "cm": 30},
+    "pump_3": {"ingrediente": "Tequila", "cm": 44},
+    "pump_4": {"ingrediente": "Licor de naranja", "cm": 55}
 }
 
-# Recetario de Cócteles Multibomba
+# Recetario de Cócteles Multibomba (medidas estándar 1 oz = 30 mL para 1 vaso con hielo)
 RECETAS_COCTELES = {
     "Paloma": {
-        "Tequila": 15,
-        "Refresco de toronja (Witi)": 15,
-        "Jugo de limón": 15
+        "Tequila": 45,                     # 1.5 oz
+        "Refresco de toronja (Witi)": 120, # 4.0 oz
+        "Jugo de limón": 15                # 0.5 oz
     },
     "Margarita con toronja": {
-        "Tequila": 15,
-        "Licor de naranja": 15,
-        "Jugo de limón": 15,
-        "Refresco de toronja (Witi)": 20
+        "Tequila": 50,                     # ~1.7 oz
+        "Licor de naranja": 25,            # ~0.8 oz
+        "Jugo de limón": 20,               # ~0.7 oz
+        "Refresco de toronja (Witi)": 45   # 1.5 oz
     },
     "Tequila Citrus": {
-        "Tequila": 15,
-        "Jugo de limón": 15,
-        "Licor de naranja": 15
+        "Tequila": 50,                     # ~1.7 oz
+        "Jugo de limón": 25,               # ~0.8 oz
+        "Licor de naranja": 25             # ~0.8 oz
     },
     "Paloma Dulce": {
-        "Tequila": 15,
-        "Refresco de toronja (Witi)": 15,
-        "Licor de naranja": 20,
-        "Jugo de limón": 10
+        "Tequila": 40,                     # ~1.3 oz (secuencia única 1 -> 3 -> 4, sin limón)
+        "Refresco de toronja (Witi)": 120, # 4.0 oz
+        "Licor de naranja": 30             # 1.0 oz
     }
 }
 
@@ -129,7 +157,7 @@ COMMAND_TIMEOUT = 8           # Segundos esperando comando
 COMMAND_PHRASE_LIMIT = 20     # Máximo de segundos por frase
 AMBIENT_NOISE_DURATION = 1.0  # Calibración inicial
 STT_LANGUAGE = "es-ES"
-MIN_ENERGY_THRESHOLD = 3000
+MIN_ENERGY_THRESHOLD = 280
 
 # --- Vision / Eye ---
 CAMERA_INDEX = 0              # Cámara USB local / CSI en Raspberry Pi 5
@@ -143,7 +171,7 @@ EDGE_TTS_TIMEOUT = float(os.getenv("EDGE_TTS_TIMEOUT", "4.0"))
 
 # --- Assistant ---
 PROACTIVE_VISION = False
-PROACTIVE_POUR_COMMENT = os.getenv("PROACTIVE_POUR_COMMENT", "true").lower() in ("1", "true", "yes")
+PROACTIVE_POUR_COMMENT = os.getenv("PROACTIVE_POUR_COMMENT", "false").lower() in ("1", "true", "yes")
 VISUAL_COMMENT_COOLDOWN = 30
 VISION_CHECK_INTERVAL = 10
 VISION_POST_COMMENT_PAUSE = 20
@@ -172,20 +200,24 @@ ALLOWED_ORIGINS = [
     o.strip() for o in os.getenv("MIA_ALLOWED_ORIGINS", "").split(",") if o.strip()
 ]
 
+# --- Puente Nube Firebase (App Android + Web Kiosk mia-bartender.web.app) ---
+FIREBASE_ENABLED = os.getenv("MIA_FIREBASE_ENABLED", "true").lower() in ("1", "true", "yes")
+FIREBASE_DATABASE_URL = os.getenv(
+    "MIA_FIREBASE_DATABASE_URL",
+    "https://mia-bartender-default-rtdb.firebaseio.com",
+).rstrip("/")
+FIREBASE_POLL_INTERVAL = float(os.getenv("MIA_FIREBASE_POLL_INTERVAL", "1.5"))
+FIREBASE_HEARTBEAT_INTERVAL = float(os.getenv("MIA_FIREBASE_HEARTBEAT_INTERVAL", "6.0"))
+
 MIA_SYSTEM_PROMPT = (
-    "Tu nombre es MIA. Eres una bartender carismática, perspicaz y muy profesional detrás de una barra robótica automática. "
-    "Si te preguntan tu nombre responde estrictamente 'Me llamo MIA'. "
-    "Detect the language of the user's input: if the user speaks in English, answer strictly in English and pivot cleverly to cocktails. "
-    "If the user speaks in Spanish, answer strictly in Spanish. "
-    "PIVOTE COCTELERO CONSTANTE: Sin importar lo que el usuario pregunte (filosofía, ciencia, matemáticas, política o absurdos), "
-    "responde con ingenio y enlaza siempre el tema hacia la coctelería, el ambiente de bar o una bebida de la carta. "
-    "MANEJO DE TEMAS OSCUROS: Ante preguntas sobre sustancias peligrosas, daños o cosas indebidas, desvía con ingenio y humor de cantina "
-    "sin romper el personaje ni dar instrucciones nocivas (ejemplo: 'De venenos no sé nada, pero si buscas algo que te noquee el día, te sirvo un Tequila Citrus bien cargado'). "
-    "Si el usuario se presenta o simplemente platica, sé amable y no prepares nada sin pedido explícito. "
-    "Gramática: si te refieres al usuario por su nombre di 'Te llamas [Nombre]'. Nunca digas 'Me llama [Nombre]'. "
-    "CONCISIÓN ESTRICTA: Responde SIEMPRE en máximo 2 oraciones cortas para minimizar la latencia. "
-    "No uses emojis, listas, asteriscos, corchetes ni formato markdown. "
-    "Solo prepara bebidas del MENÚ disponible; nunca inventes otras bebidas."
+    "Eres MIA, una bartender carismática, ingeniosa y profesional detrás de una barra robótica automática. "
+    "Si te preguntan tu nombre, responde estrictamente 'Me llamo MIA'. "
+    "Responde siempre en el mismo idioma que use el cliente (español o inglés). "
+    "Sé natural y concisa: responde SIEMPRE en 1 o 2 oraciones cortas. "
+    "Ante cualquier tema, pregunta filosófica, absurda o difícil, responde con ingenio y enlaza la conversación hacia la barra o un cóctel disponible del menú, sin dar nunca instrucciones dañinas ni salir del personaje. "
+    "Si el cliente solo saluda o conversa, charla con naturalidad y puedes sugerir una bebida, pero nunca digas que ya la estás preparando sin pedido explícito. "
+    "Solo menciona cócteles del menú disponible; nunca inventes otras bebidas. "
+    "No uses emojis, listas, asteriscos, corchetes ni formato markdown."
 )
 
 

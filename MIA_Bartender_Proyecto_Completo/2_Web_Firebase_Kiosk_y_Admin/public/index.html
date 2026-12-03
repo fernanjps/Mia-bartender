@@ -1,0 +1,1874 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="referrer" content="no-referrer">
+    <meta name="theme-color" content="#050508">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <title>MIA - Bartender AI Robot</title>
+    <link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@400;600;700;900&family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    
+    <style>
+        * {
+            box-sizing: border-box;
+            user-select: none;
+            -webkit-user-select: none;
+            margin: 0;
+            padding: 0;
+        }
+        body {
+            background-color: #050508;
+            color: #ffffff;
+            font-family: 'Inter', sans-serif;
+            width: 100vw;
+            height: 100vh;
+            overflow: hidden;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+        }
+        #particles-bg {
+            position: absolute;
+            top: 0; left: 0; right: 0; bottom: 0;
+            background: radial-gradient(circle at 60% 40%, #0d122b 0%, #05050a 75%, #020204 100%);
+            z-index: -1;
+        }
+
+        /* Ambient Glow Effect */
+        .ambient-glow {
+            position: absolute;
+            width: 450px;
+            height: 320px;
+            background: radial-gradient(circle, rgba(0, 240, 255, 0.12) 0%, rgba(0,0,0,0) 70%);
+            top: 15%;
+            right: 25%;
+            z-index: 0;
+            pointer-events: none;
+            transition: background 0.4s ease;
+        }
+
+        /* SVG Icons Style - Zero font dependency, razor-sharp on TV */
+        .ico {
+            width: 20px;
+            height: 20px;
+            vertical-align: -3px;
+            display: inline-block;
+            flex-shrink: 0;
+        }
+        .ico-lg {
+            width: 24px;
+            height: 24px;
+            vertical-align: -4px;
+        }
+        .pulse-icon .ico {
+            width: 56px;
+            height: 56px;
+            color: #00f0ff;
+        }
+        
+        /* Top Header Bar */
+        .header {
+            position: absolute;
+            top: 10px;
+            left: 18px;
+            right: 18px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            z-index: 100;
+            height: 42px;
+        }
+        .status-badge {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            background: rgba(10, 16, 32, 0.92);
+            padding: 6px 16px;
+            border-radius: 30px;
+            border: 1px solid rgba(0, 240, 255, 0.3);
+            font-family: 'Orbitron', sans-serif;
+            font-size: 0.78rem;
+            letter-spacing: 1px;
+            box-shadow: 0 4px 15px rgba(0, 0, 0, 0.4);
+        }
+        .status-dot {
+            width: 9px;
+            height: 9px;
+            border-radius: 50%;
+            background: #00ff88;
+            box-shadow: 0 0 8px #00ff88;
+            transition: all 0.3s;
+        }
+        .robot-badge {
+            font-size: 0.78rem;
+            color: #94a3b8;
+            border-color: rgba(0, 255, 136, 0.3);
+        }
+        .robot-badge .ico {
+            color: #00ff88;
+        }
+
+        /* ====================================================
+           DASHBOARD GRID: TWO-COLUMN FULLY FLUID RESPONSIVE KIOSK
+           Diseñado para adaptarse a TODAS las pantallas:
+           - Pantallas táctiles pequeñas (800x480, 1024x600)
+           - Laptops y monitores (1366x768, 1920x1080)
+           - Televisores grandes y 4K (55" TV, 3840x2160)
+           ==================================================== */
+        .kiosk-grid {
+            display: grid;
+            grid-template-columns: clamp(260px, 27vw, 560px) 1fr;
+            gap: clamp(12px, 1.6vw, 32px);
+            width: 100vw;
+            height: 100vh;
+            height: 100dvh;
+            padding: clamp(48px, 5.5vh, 76px) clamp(14px, 1.8vw, 36px) clamp(10px, 1.4vh, 24px) clamp(14px, 1.8vw, 36px);
+            box-sizing: border-box;
+            position: relative;
+            z-index: 10;
+        }
+
+        /* ------------------------------------
+           COLUMNA IZQUIERDA: MENÚ & EMERGENCIA
+           ------------------------------------ */
+        .left-menu-col {
+            display: flex;
+            flex-direction: column;
+            gap: clamp(10px, 1.4vh, 20px);
+            height: 100%;
+            min-height: 0;
+        }
+
+        #drink-menu {
+            background: rgba(10, 16, 32, 0.94);
+            border: 1px solid rgba(0, 240, 255, 0.35);
+            border-radius: clamp(16px, 1.6vw, 26px);
+            padding: clamp(12px, 1.6vh, 22px) clamp(12px, 1.4vw, 22px);
+            font-family: 'Orbitron', sans-serif;
+            display: flex;
+            flex-direction: column;
+            gap: clamp(8px, 1.2vh, 16px);
+            flex: 1;
+            min-height: 0;
+            box-shadow: 0 8px 30px rgba(0, 0, 0, 0.6);
+            justify-content: space-between;
+        }
+
+        .menu-title {
+            color: #00f0ff;
+            font-size: clamp(0.85rem, 1.15vw, 1.35rem);
+            letter-spacing: 2px;
+            text-transform: uppercase;
+            border-bottom: 1px solid rgba(0, 240, 255, 0.25);
+            padding-bottom: clamp(6px, 0.9vh, 12px);
+            margin-bottom: clamp(2px, 0.4vh, 6px);
+            font-weight: 700;
+            display: flex;
+            align-items: center;
+            gap: clamp(6px, 0.8vw, 12px);
+        }
+        .menu-title .ico {
+            color: #00f0ff;
+        }
+
+        .menu-item {
+            font-size: clamp(0.88rem, 1.2vw, 1.45rem);
+            transition: all 0.18s cubic-bezier(0.16, 1, 0.3, 1);
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            cursor: pointer;
+            padding: clamp(10px, 1.4vh, 22px) clamp(12px, 1.4vw, 24px);
+            border-radius: clamp(12px, 1.2vw, 18px);
+            border: 1px solid rgba(0, 240, 255, 0.22);
+            background: rgba(255, 255, 255, 0.04);
+            flex: 1;
+            min-height: clamp(46px, 7.5vh, 90px);
+        }
+        .menu-item:hover, .menu-item:active {
+            background: rgba(0, 240, 255, 0.22);
+            border-color: rgba(0, 240, 255, 0.85);
+            color: #fff;
+            transform: scale(0.99);
+            box-shadow: 0 0 18px rgba(0, 240, 255, 0.45);
+        }
+        .menu-item.active-drink {
+            background: rgba(255, 136, 0, 0.32) !important;
+            border-color: #ff8800 !important;
+            color: #fff !important;
+            box-shadow: 0 0 22px rgba(255, 136, 0, 0.6) !important;
+        }
+        .menu-item .item-label {
+            display: flex;
+            align-items: center;
+            gap: clamp(8px, 1vw, 16px);
+            font-weight: 600;
+            letter-spacing: 0.5px;
+        }
+        .menu-item .num {
+            color: #00f0ff;
+            font-weight: 700;
+            font-size: clamp(0.8rem, 1vw, 1.2rem);
+            background: rgba(0, 240, 255, 0.12);
+            padding: clamp(3px, 0.4vh, 6px) clamp(6px, 0.8vw, 12px);
+            border-radius: clamp(6px, 0.6vw, 10px);
+            border: 1px solid rgba(0, 240, 255, 0.25);
+        }
+
+        /* Botón de Parada de Emergencia Físico y Táctil */
+        .btn-emergency {
+            background: rgba(255, 0, 85, 0.16);
+            border: 1.5px solid #ff0055;
+            color: #ff0055;
+            border-radius: clamp(12px, 1.2vw, 18px);
+            padding: clamp(10px, 1.4vh, 20px) clamp(14px, 1.4vw, 24px);
+            font-family: 'Orbitron', sans-serif;
+            font-size: clamp(0.82rem, 1.1vw, 1.3rem);
+            font-weight: 700;
+            letter-spacing: 1.5px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: clamp(8px, 1vw, 14px);
+            cursor: pointer;
+            transition: all 0.15s ease;
+            box-shadow: 0 4px 18px rgba(255, 0, 85, 0.28);
+            min-height: clamp(46px, 7vh, 85px);
+        }
+        .btn-emergency:hover, .btn-emergency:active {
+            background: #ff0055;
+            color: #ffffff;
+            box-shadow: 0 0 24px #ff0055;
+            transform: scale(0.98);
+        }
+
+        /* ------------------------------------
+           COLUMNA DERECHA: AVATAR, ESTADO & CHIPS
+           ------------------------------------ */
+        .main-content-col {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: space-between;
+            height: 100%;
+            min-height: 0;
+            gap: clamp(6px, 1.2vh, 18px);
+        }
+
+        /* Avatar Container */
+        .avatar-container {
+            width: 100%;
+            flex: 1;
+            min-height: 0;
+            max-height: clamp(220px, 54vh, 65vh);
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            position: relative;
+        }
+
+        .avatar-frame {
+            position: relative;
+            width: 100%;
+            height: 100%;
+            max-width: min(100%, clamp(420px, 62vw, 1150px));
+            aspect-ratio: 16 / 9;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            border-radius: clamp(16px, 1.8vw, 28px);
+            padding: 3px;
+            background: rgba(0, 240, 255, 0.08);
+            border: 1.5px solid rgba(0, 240, 255, 0.35);
+            box-shadow: 0 0 24px rgba(0, 240, 255, 0.25);
+            transition: border-color 0.3s, box-shadow 0.3s;
+            overflow: hidden;
+        }
+
+        .avatar-frame.speaking-glow {
+            border-color: #00f0ff;
+            box-shadow: 0 0 28px rgba(0, 240, 255, 0.55);
+            background: rgba(0, 240, 255, 0.12);
+        }
+        .avatar-frame.preparing-glow {
+            border-color: #ff8800;
+            box-shadow: 0 0 28px rgba(255, 136, 0, 0.65);
+            background: rgba(255, 136, 0, 0.12);
+        }
+        .avatar-frame.success-glow {
+            border-color: #00ff88;
+            box-shadow: 0 0 28px rgba(0, 255, 136, 0.65);
+            background: rgba(0, 255, 136, 0.12);
+        }
+        .avatar-frame.thinking-glow {
+            border-color: #b400ff;
+            box-shadow: 0 0 28px rgba(180, 0, 255, 0.65);
+            background: rgba(180, 0, 255, 0.12);
+        }
+        .avatar-frame.listening-glow {
+            border-color: #ff0055;
+            box-shadow: 0 0 28px rgba(255, 0, 85, 0.65);
+            background: rgba(255, 0, 85, 0.12);
+        }
+
+        .avatar-motion-wrapper {
+            position: relative;
+            width: 100%;
+            height: 100%;
+            border-radius: clamp(14px, 1.6vw, 24px);
+            overflow: hidden;
+            transform-origin: center 85%;
+            animation: naturalBreathe 4.8s ease-in-out infinite;
+            will-change: transform;
+            transition: transform 0.4s cubic-bezier(0.16, 1, 0.3, 1);
+        }
+
+        .avatar-motion-wrapper.speaking {
+            animation: conversationalGestures 3.2s ease-in-out infinite;
+        }
+
+        @keyframes naturalBreathe {
+            0% {
+                transform: translateY(0px) scale(1);
+            }
+            50% {
+                transform: translateY(-3.5px) scale(1.008);
+            }
+            100% {
+                transform: translateY(0px) scale(1);
+            }
+        }
+
+        @keyframes conversationalGestures {
+            0% {
+                transform: translateY(0px) rotate(0deg) scale(1);
+            }
+            22% {
+                transform: translateY(-2.5px) rotate(0.45deg) scale(1.006);
+            }
+            48% {
+                transform: translateY(-4px) rotate(-0.35deg) scale(1.01);
+            }
+            75% {
+                transform: translateY(-1.5px) rotate(0.2deg) scale(1.005);
+            }
+            100% {
+                transform: translateY(0px) rotate(0deg) scale(1);
+            }
+        }
+
+        .avatar-layer {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            object-fit: cover;
+            border-radius: clamp(14px, 1.6vw, 24px);
+            opacity: 0;
+            transition: opacity 0.085s ease-in-out;
+            pointer-events: none;
+            backface-visibility: hidden;
+            transform: translateZ(0);
+        }
+
+        .avatar-layer.active {
+            opacity: 1;
+            pointer-events: auto;
+        }
+
+        /* Panel de Estado */
+        .status-panel {
+            text-align: center;
+            width: 100%;
+        }
+        #state-text {
+            font-family: 'Orbitron', sans-serif;
+            letter-spacing: clamp(3px, 0.4vw, 8px);
+            font-size: clamp(1.25rem, 2.4vw, 3rem);
+            font-weight: 700;
+            color: #00f0ff;
+            text-transform: uppercase;
+            margin: 0;
+            transition: color 0.2s;
+            text-shadow: 0 0 16px rgba(0, 240, 255, 0.6);
+        }
+        #state-detail {
+            font-size: clamp(0.85rem, 1.15vw, 1.45rem);
+            color: #94a3b8;
+            margin-top: clamp(3px, 0.5vh, 8px);
+            min-height: clamp(16px, 2.4vh, 30px);
+            letter-spacing: 0.5px;
+        }
+
+        /* Subtítulos / Diálogo de MIA */
+        .subtitle-box {
+            min-height: clamp(44px, 6.5vh, 80px);
+            max-width: min(100%, clamp(460px, 75vw, 1350px));
+            width: 100%;
+            text-align: center;
+            background: rgba(10, 16, 32, 0.92);
+            border: 1px solid rgba(0, 240, 255, 0.35);
+            padding: clamp(8px, 1.2vh, 16px) clamp(16px, 2vw, 36px);
+            border-radius: clamp(14px, 1.4vw, 22px);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            box-shadow: 0 6px 24px rgba(0, 0, 0, 0.5);
+        }
+        #subtitle-text {
+            font-size: clamp(0.95rem, 1.3vw, 1.65rem);
+            line-height: 1.4;
+            color: #f1f5f9;
+            margin: 0;
+            font-weight: 400;
+        }
+
+        /* Barra Inferior: Chips de Preguntas Rápidas y Micrófono */
+        .bottom-actions-row {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: clamp(8px, 1vw, 16px);
+            width: 100%;
+            max-width: min(100%, clamp(460px, 78vw, 1380px));
+            flex-wrap: wrap;
+        }
+
+        .quick-chips-container {
+            display: flex;
+            flex-wrap: wrap;
+            gap: clamp(6px, 0.7vw, 12px);
+            justify-content: center;
+            align-items: center;
+        }
+        .chip {
+            background: rgba(15, 23, 42, 0.92);
+            border: 1px solid rgba(0, 240, 255, 0.32);
+            color: #cbd5e1;
+            padding: clamp(6px, 1vh, 12px) clamp(10px, 1vw, 18px);
+            border-radius: clamp(16px, 1.8vw, 30px);
+            font-size: clamp(0.78rem, 0.95vw, 1.2rem);
+            font-weight: 500;
+            cursor: pointer;
+            transition: all 0.15s ease;
+            display: flex;
+            align-items: center;
+            gap: clamp(5px, 0.6vw, 10px);
+            min-height: clamp(38px, 5.4vh, 54px);
+            white-space: nowrap;
+        }
+        .chip:hover, .chip:active {
+            background: rgba(0, 240, 255, 0.25);
+            border-color: #00f0ff;
+            color: #ffffff;
+            transform: scale(0.97);
+            box-shadow: 0 0 12px rgba(0, 240, 255, 0.45);
+        }
+
+        /* Botón de Voz / Micrófono Táctil */
+        .voice-touch-btn {
+            background: rgba(10, 16, 32, 0.94);
+            border: 1px solid rgba(0, 240, 255, 0.4);
+            color: #00f0ff;
+            border-radius: clamp(16px, 1.8vw, 30px);
+            padding: clamp(6px, 1vh, 12px) clamp(14px, 1.4vw, 24px);
+            font-family: 'Orbitron', sans-serif;
+            font-size: clamp(0.78rem, 0.95vw, 1.2rem);
+            font-weight: 700;
+            letter-spacing: 1px;
+            display: flex;
+            align-items: center;
+            gap: clamp(6px, 0.8vw, 10px);
+            cursor: pointer;
+            transition: all 0.15s ease;
+            box-shadow: 0 4px 18px rgba(0, 0, 0, 0.5);
+            min-height: clamp(38px, 5.4vh, 54px);
+            white-space: nowrap;
+        }
+        .voice-touch-btn:hover, .voice-touch-btn:active {
+            background: rgba(0, 240, 255, 0.28);
+            border-color: #00f0ff;
+            box-shadow: 0 0 18px rgba(0, 240, 255, 0.65);
+            transform: scale(0.97);
+        }
+        .voice-touch-btn.listening {
+            background: #ff0055 !important;
+            color: #fff !important;
+            border-color: #ff0055 !important;
+            box-shadow: 0 0 20px #ff0055 !important;
+        }
+
+        /* Responsive Icons */
+        .ico {
+            width: clamp(18px, 1.5vw, 28px);
+            height: clamp(18px, 1.5vw, 28px);
+            vertical-align: -3px;
+            display: inline-block;
+            flex-shrink: 0;
+        }
+        .ico-lg {
+            width: clamp(22px, 2vw, 36px);
+            height: clamp(22px, 2vw, 36px);
+            vertical-align: -4px;
+            display: inline-block;
+            flex-shrink: 0;
+        }
+
+        /* Overlay inicial de bienvenida / audio unlock */
+        #unlock-overlay {
+            position: fixed;
+            top: 0; left: 0; width: 100vw; height: 100vh;
+            background: rgba(4, 6, 12, 0.98);
+            color: #00f0ff;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            z-index: 9999;
+            cursor: pointer;
+            text-align: center;
+            transition: opacity 0.4s ease;
+            padding: 20px;
+        }
+        #unlock-overlay h1 {
+            font-family: 'Orbitron', sans-serif;
+            font-size: 2rem;
+            letter-spacing: 3px;
+            margin: 0;
+            text-shadow: 0 0 20px #00f0ff;
+        }
+        #unlock-overlay p {
+            font-size: 1.05rem;
+            color: #94a3b8;
+            margin-top: 12px;
+            max-width: 600px;
+        }
+        .pulse-icon {
+            margin-bottom: 18px;
+        }
+
+        /* Modal de Ayuda / Info de Micrófono */
+        #info-modal {
+            display: none;
+            position: fixed;
+            top: 0; left: 0; width: 100vw; height: 100vh;
+            background: rgba(0, 0, 0, 0.85);
+            z-index: 10000;
+            justify-content: center;
+            align-items: center;
+            padding: 20px;
+        }
+        .modal-content {
+            background: #0f172a;
+            border: 1px solid #00f0ff;
+            border-radius: 20px;
+            padding: 24px;
+            max-width: 480px;
+            text-align: center;
+            box-shadow: 0 0 25px rgba(0, 240, 255, 0.4);
+        }
+        .modal-content h3 {
+            font-family: 'Orbitron', sans-serif;
+            color: #00f0ff;
+            margin-bottom: 10px;
+            font-size: 1.2rem;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 8px;
+        }
+        .modal-content p {
+            font-size: 0.92rem;
+            color: #cbd5e1;
+            line-height: 1.5;
+            margin-bottom: 18px;
+        }
+        .modal-btn {
+            background: #00f0ff;
+            color: #050508;
+            border: none;
+            border-radius: 20px;
+            padding: 10px 24px;
+            font-family: 'Orbitron', sans-serif;
+            font-weight: 700;
+            cursor: pointer;
+        }
+
+        /* ====================================================
+           RESPONSIVE RULES PARA TODAS LAS PANTALLAS
+           - Pantallas gigantes y televisores 4K (min-width: 1600px)
+           - Pantallas táctiles pequeñas apaisadas (max-height: 640px)
+           - Móviles / Vertical (max-width: 650px)
+           ==================================================== */
+        @media (min-width: 1600px) {
+            .kiosk-grid {
+                grid-template-columns: minmax(380px, 28vw) 1fr;
+                gap: 28px;
+                padding: 72px 36px 24px 36px;
+            }
+            .avatar-container {
+                max-height: 56vh;
+            }
+            .avatar-frame {
+                max-width: 1150px;
+            }
+            .subtitle-box, .bottom-actions-row {
+                max-width: 1250px;
+            }
+        }
+
+        @media (min-width: 2500px) {
+            .kiosk-grid {
+                grid-template-columns: minmax(520px, 26vw) 1fr;
+                gap: 36px;
+                padding: 92px 48px 36px 48px;
+            }
+            .avatar-container {
+                max-height: 58vh;
+            }
+            .avatar-frame {
+                max-width: 1550px;
+            }
+            .subtitle-box, .bottom-actions-row {
+                max-width: 1650px;
+            }
+            #state-text {
+                font-size: 3.5rem;
+            }
+            #subtitle-text {
+                font-size: 2.2rem;
+            }
+        }
+
+        @media (max-height: 640px) and (min-width: 651px) {
+            .kiosk-grid {
+                padding: 44px 12px 8px 12px;
+                gap: 12px;
+                grid-template-columns: clamp(220px, 28vw, 300px) 1fr;
+            }
+            .header {
+                top: 4px;
+                height: 32px;
+            }
+            .status-badge {
+                padding: 3px 10px;
+                font-size: 0.72rem;
+            }
+            .avatar-container {
+                max-height: 44vh;
+            }
+            .avatar-frame {
+                max-width: 480px;
+            }
+            .menu-item {
+                padding: 6px 10px;
+                min-height: 38px;
+                font-size: 0.8rem;
+            }
+            .btn-emergency {
+                padding: 6px 10px;
+                min-height: 38px;
+                font-size: 0.75rem;
+            }
+            #state-text {
+                font-size: 1.1rem;
+            }
+            #state-detail {
+                font-size: 0.75rem;
+                min-height: 14px;
+            }
+            .subtitle-box {
+                min-height: 36px;
+                padding: 4px 12px;
+            }
+            #subtitle-text {
+                font-size: 0.84rem;
+            }
+            .chip, .voice-touch-btn {
+                padding: 4px 10px;
+                min-height: 32px;
+                font-size: 0.72rem;
+            }
+        }
+
+        @media (max-width: 650px) {
+            body {
+                overflow-y: auto;
+                height: auto;
+                min-height: 100vh;
+            }
+            .kiosk-grid {
+                display: flex;
+                flex-direction: column;
+                height: auto;
+                min-height: 100vh;
+                padding: 58px 14px 20px 14px;
+                gap: 16px;
+            }
+            .avatar-container {
+                max-height: 36vh;
+            }
+            .left-menu-col {
+                order: 2;
+                height: auto;
+            }
+            .main-content-col {
+                order: 1;
+                height: auto;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div id="particles-bg"></div>
+    <div class="ambient-glow" id="ambient-glow"></div>
+
+    <!-- Pantalla de inicio para desbloquear audio en navegadores web -->
+    <div id="unlock-overlay" onclick="unlockAudioSystem()">
+        <div class="pulse-icon">
+            <svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M8 22h8m-4-7v7M4 4h16l-7 8v3h-2v-3z"/>
+            </svg>
+        </div>
+        <h1>TOCA LA PANTALLA PARA INICIAR A MIA</h1>
+        <p>Haz clic para inicializar el avatar hiperfluido, el motor de voz y la conexión en vivo con el dispensador robótico.</p>
+    </div>
+
+    <!-- Modal de Información de Micrófono -->
+    <div id="info-modal" onclick="closeInfoModal()">
+        <div class="modal-content" onclick="event.stopPropagation()">
+            <h3>
+                <svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                    <path d="M12 1a3 3 0 0 0-3 3v8a3 3 0 0 0 6 0V4a3 3 0 0 0-3-3z"/>
+                    <path d="M19 10v2a7 7 0 0 1-14 0v-2M12 19v4m-4 0h8"/>
+                </svg>
+                Reconocimiento de Voz
+            </h3>
+            <p id="modal-desc">Para hablarle a MIA por micrófono en <strong>Brave Browser</strong>, ingresa a <code style="color:#00f0ff;">brave://settings/system</code> y activa la opción <em>"Usar los servicios de voz de Google"</em>.<br><br>También puedes usar <strong>Google Chrome</strong> o simplemente tocar las opciones interactivas en pantalla.</p>
+            <button class="modal-btn" onclick="closeInfoModal()">ENTENDIDO</button>
+        </div>
+    </div>
+
+    <!-- Barra de Estado Superior -->
+    <div class="header">
+        <div style="display: flex; align-items: center; gap: 8px;">
+            <div class="status-badge">
+                <div class="status-dot" id="status-dot"></div>
+                <span id="status-label">MIA Cloud: Conectando...</span>
+            </div>
+            <a href="admin.html" class="status-badge" style="text-decoration:none; color: #00f0ff; border-color: rgba(0, 240, 255, 0.4); cursor: pointer;" title="Panel de Calibración">
+                ⚙️ Calibración / Admin
+            </a>
+        </div>
+        <div class="status-badge robot-badge">
+            <svg class="ico" id="robot-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <rect x="3" y="11" width="18" height="10" rx="2"/>
+                <circle cx="12" cy="5" r="2"/>
+                <path d="M12 7v4M8 16h.01M16 16h.01"/>
+            </svg>
+            <span id="robot-label">Robot: Verificando...</span>
+        </div>
+    </div>
+
+    <!-- KIOSK DASHBOARD PRINCIPAL -->
+    <div class="kiosk-grid">
+        
+        <!-- COLUMNA IZQUIERDA: MENÚ DE CÓCTELES Y PARADA DE EMERGENCIA -->
+        <div class="left-menu-col">
+            <div id="drink-menu">
+                <div class="menu-title">
+                    <svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                        <path d="M8 22h8m-4-7v7M4 4h16l-7 8v3h-2v-3z"/>
+                    </svg>
+                    <span>Menú de Cócteles</span>
+                </div>
+                
+                <div id="dynamic-menu-container" style="display: flex; flex-direction: column; gap: clamp(6px, 0.8vh, 12px); flex: 1; min-height: 0; justify-content: space-evenly;">
+                    <div class="menu-item" id="btn-drink-paloma" data-drink="Paloma" onclick="orderDrink('Paloma')">
+                        <span class="item-label">
+                            <svg class="ico-lg" style="stroke:#00f0ff" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 3h12l-2 14a4 4 0 0 1-8 0L6 3zm-2-2l4 4m6-4l-2 2"/></svg>
+                            <span>Paloma</span>
+                        </span>
+                        <span class="num">[1]</span>
+                    </div>
+                    
+                    <div class="menu-item" id="btn-drink-margarita" data-drink="Margarita con toronja" onclick="orderDrink('Margarita con toronja')">
+                        <span class="item-label">
+                            <svg class="ico-lg" style="stroke:#00ff88" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 5h18l-5 6v4h-8v-4L3 5zm6 15h6m-3-5v5"/></svg>
+                            <span>Margarita toronja</span>
+                        </span>
+                        <span class="num">[2]</span>
+                    </div>
+                    
+                    <div class="menu-item" id="btn-drink-citrus" data-drink="Tequila Citrus" onclick="orderDrink('Tequila Citrus')">
+                        <span class="item-label">
+                            <svg class="ico-lg" style="stroke:#ffea00" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 3a9 9 0 0 1 9 9M12 12l6 6M12 12v9M12 12l-6 6"/></svg>
+                            <span>Tequila Citrus</span>
+                        </span>
+                        <span class="num">[3]</span>
+                    </div>
+                    
+                    <div class="menu-item" id="btn-drink-dulce" data-drink="Paloma Dulce" onclick="orderDrink('Paloma Dulce')">
+                        <span class="item-label">
+                            <svg class="ico-lg" style="stroke:#ff00bb" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 21.35l-1.45-1.32C5.4 15.36 2 12.28 2 8.5 2 5.42 4.42 3 7.5 3c1.74 0 3.41.81 4.5 2.09C13.09 3.81 14.76 3 16.5 3 19.58 3 22 5.42 22 8.5c0 3.78-3.4 6.86-8.55 11.54L12 21.35z"/></svg>
+                            <span>Paloma Dulce</span>
+                        </span>
+                        <span class="num">[4]</span>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Botón de Parada de Emergencia Físico y Táctil -->
+            <button class="btn-emergency" id="btn-stop" onclick="emergencyStop()" title="Parada de Emergencia">
+                <svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                    <polygon points="7.86 2 16.14 2 22 7.86 22 16.14 16.14 22 7.86 22 2 16.14 2 7.86 7.86 2"/>
+                    <rect x="8" y="8" width="8" height="8" rx="1" fill="#ff0055"/>
+                </svg>
+                <span>PARADA DE EMERGENCIA</span>
+            </button>
+        </div>
+
+        <!-- COLUMNA DERECHA: AVATAR DE MIA, ESTADO Y CHIPS INTERACTIVOS -->
+        <div class="main-content-col">
+            
+            <!-- Avatar de MIA con marco iluminado -->
+            <div class="avatar-container">
+                <div class="avatar-frame" id="avatar-frame">
+                    <div class="avatar-motion-wrapper" id="avatar-motion">
+                        <!-- Capa base de respaldo permanente (garantiza que el avatar JAMÁS desaparezca) -->
+                        <img id="avatar-fallback" class="avatar-layer active" src="/avatars/neutral.webp" alt="MIA Avatar Base" style="z-index: 1; opacity: 1;">
+                        <!-- Capas para disolución y morphing de visemas en tiempo real -->
+                        <img id="avatar-layer-a" class="avatar-layer active" src="/avatars/neutral.webp" alt="MIA Avatar A" style="z-index: 2; opacity: 1;">
+                        <img id="avatar-layer-b" class="avatar-layer" src="/avatars/neutral.webp" alt="MIA Avatar B" style="z-index: 3; opacity: 0;">
+                    </div>
+                </div>
+            </div>
+
+            <!-- Panel de Estado en Tiempo Real -->
+            <div class="status-panel">
+                <h2 id="state-text">CONECTADA</h2>
+                <div id="state-detail">Toca una bebida en el menú o hazle una pregunta a MIA</div>
+            </div>
+
+            <!-- Subtítulos de voz / Mensaje de MIA -->
+            <div class="subtitle-box">
+                <p id="subtitle-text">¡Hola! Soy MIA, tu bartender de inteligencia artificial. Toca una bebida a la izquierda para empezar.</p>
+            </div>
+
+            <!-- Fila Inferior de Acciones: Preguntas de IA y Micrófono -->
+            <div class="bottom-actions-row">
+                <div class="quick-chips-container">
+                    <div class="chip" onclick="processUserMessage('¿Qué cócteles tienes?')">
+                        <svg class="ico" style="stroke:#00f0ff" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 5H7a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2h-2M9 5a2 2 0 0 1 2-2h2a2 2 0 0 1 2 2v0a2 2 0 0 1-2 2h-2a2 2 0 0 1-2-2zM9 12h6m-6 4h4"/></svg>
+                        <span>¿Qué cócteles tienes?</span>
+                    </div>
+                    <div class="chip" onclick="processUserMessage('¿Qué ingredientes lleva?')">
+                        <svg class="ico" style="stroke:#00ff88" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M10 2v5l-6 11a2 2 0 0 0 2 3h12a2 2 0 0 0 2-3L14 7V2M8 2h8"/></svg>
+                        <span>¿Qué ingredientes lleva?</span>
+                    </div>
+                    <div class="chip" onclick="processUserMessage('Cuéntame un chiste')">
+                        <svg class="ico" style="stroke:#ffea00" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><path d="M8 14s1.5 2 4 2 4-2 4-2M9 9h.01M15 9h.01"/></svg>
+                        <span>Cuéntame un chiste</span>
+                    </div>
+                    <div class="chip" onclick="processUserMessage('¿Quién eres?')">
+                        <svg class="ico" style="stroke:#00ff88" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="11" width="18" height="10" rx="2"/><circle cx="12" cy="5" r="2"/><path d="M12 7v4M8 16h.01M16 16h.01"/></svg>
+                        <span>¿Quién eres?</span>
+                    </div>
+                </div>
+
+                <!-- Botón de Voz / Micrófono -->
+                <button class="voice-touch-btn" id="btn-mic" onclick="toggleVoiceInput()" title="Clic para hablar (Micrófono)">
+                    <svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                        <path d="M12 1a3 3 0 0 0-3 3v8a3 3 0 0 0 6 0V4a3 3 0 0 0-3-3z"/>
+                        <path d="M19 10v2a7 7 0 0 1-14 0v-2M12 19v4m-4 0h8"/>
+                    </svg>
+                    <span>HABLAR</span>
+                </button>
+            </div>
+
+        </div>
+    </div>
+
+    <!-- Firebase SDK Compat -->
+    <script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-app-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-database-compat.js"></script>
+
+    <script>
+        // ==========================================
+        // 1. CONFIGURACIÓN DE FIREBASE
+        // ==========================================
+        const firebaseConfig = {
+            apiKey: "AIzaSyAEy1S5HHh9I4KPUmNP7kdFFCOPD-Slk5Q",
+            authDomain: "mia-bartender.firebaseapp.com",
+            databaseURL: "https://mia-bartender-default-rtdb.firebaseio.com",
+            projectId: "mia-bartender",
+            storageBucket: "mia-bartender.firebasestorage.app",
+            messagingSenderId: "1001780843427",
+            appId: "1:1001780843427:web:e98f2b96aa623bcc644016"
+        };
+        firebase.initializeApp(firebaseConfig);
+        const db = firebase.database();
+
+        // ==========================================
+        // 2. ELEMENTOS DOM
+        // ==========================================
+        const layerA = document.getElementById('avatar-layer-a');
+        const layerB = document.getElementById('avatar-layer-b');
+        const avatarFallback = document.getElementById('avatar-fallback');
+        const avatarMotion = document.getElementById('avatar-motion');
+        const avatarFrame = document.getElementById('avatar-frame');
+        const ambientGlow = document.getElementById('ambient-glow');
+        const stateText = document.getElementById('state-text');
+        const stateDetail = document.getElementById('state-detail');
+        const subtitleText = document.getElementById('subtitle-text');
+        const statusDot = document.getElementById('status-dot');
+        const statusLabel = document.getElementById('status-label');
+        const robotLabel = document.getElementById('robot-label');
+        const robotIcon = document.getElementById('robot-icon');
+        const unlockOverlay = document.getElementById('unlock-overlay');
+        const btnMic = document.getElementById('btn-mic');
+        const infoModal = document.getElementById('info-modal');
+
+        // ==========================================
+        // 3. CATÁLOGO DE IMÁGENES WEBP & PRELOADER
+        // ==========================================
+        const imgMap = {
+            neutral: '/avatars/neutral.webp',
+            feliz: '/avatars/feliz.webp',
+            riendose: '/avatars/riendose.webp',
+            enojada: '/avatars/enojada.webp',
+            triste: '/avatars/triste.webp',
+            llorando: '/avatars/llorando.webp',
+            pensando: '/avatars/pensando.webp',
+            hablando: '/avatars/hablando.webp',
+            hablando_semi_abierta: '/avatars/hablando_semi_abierta.webp',
+            hablando_media_abierta: '/avatars/hablando_media_abierta.webp',
+            hablando_pronunciando: '/avatars/hablando_pronunciando.webp',
+            blink: '/avatars/neutral-ojo-cerrado.webp'
+        };
+
+        const preloadedImages = {};
+        for (const [key, url] of Object.entries(imgMap)) {
+            const img = new Image();
+            img.src = url;
+            preloadedImages[key] = img;
+        }
+
+        // ==========================================
+        // MOTOR GRÁFICO BLINDADO (CERO CORTES / CERO PANTALLAS VACÍAS)
+        // ==========================================
+        let currentFrontLayer = 'A';
+        let crossfadeTimer = null;
+        let currentDisplayedSrc = imgMap.neutral;
+
+        function setAvatarVisual(src, crossfade = true) {
+            if (!src) return;
+            if (src === currentDisplayedSrc) return;
+            currentDisplayedSrc = src;
+
+            // Mantener la capa de respaldo siempre actualizada con el rostro base
+            if (avatarFallback && !src.includes('hablando')) {
+                avatarFallback.src = src;
+            }
+
+            if (!layerA || !layerB) return;
+
+            if (!crossfade) {
+                if (crossfadeTimer) { clearTimeout(crossfadeTimer); crossfadeTimer = null; }
+                layerA.src = src;
+                layerA.style.opacity = '1';
+                layerA.style.zIndex = '2';
+                layerB.style.opacity = '0';
+                layerB.style.zIndex = '1';
+                currentFrontLayer = 'A';
+                return;
+            }
+
+            // Cancelar cualquier transición pendiente para evitar condiciones de carrera
+            if (crossfadeTimer) {
+                clearTimeout(crossfadeTimer);
+                crossfadeTimer = null;
+            }
+
+            if (currentFrontLayer === 'A') {
+                // Capa B sube al frente y se desvanece suavemente
+                layerB.src = src;
+                layerB.style.zIndex = '3';
+                layerA.style.zIndex = '2';
+                layerB.style.transition = 'opacity 0.08s ease-out';
+                layerB.style.opacity = '1';
+
+                crossfadeTimer = setTimeout(() => {
+                    layerA.style.opacity = '0';
+                    currentFrontLayer = 'B';
+                    crossfadeTimer = null;
+                }, 80);
+            } else {
+                // Capa A sube al frente y se desvanece suavemente
+                layerA.src = src;
+                layerA.style.zIndex = '3';
+                layerB.style.zIndex = '2';
+                layerA.style.transition = 'opacity 0.08s ease-out';
+                layerA.style.opacity = '1';
+
+                crossfadeTimer = setTimeout(() => {
+                    layerB.style.opacity = '0';
+                    currentFrontLayer = 'A';
+                    crossfadeTimer = null;
+                }, 80);
+            }
+        }
+
+        // Compatibilidad transparente para llamadas existentes a avatarImg.src
+        const avatarImg = {
+            set src(val) { setAvatarVisual(val, true); },
+            get src() { return currentDisplayedSrc; }
+        };
+
+        let currentEmotion = 'neutral';
+        let isSpeaking = false;
+        let speechSafetyTimer = null;
+        let visemeScheduleTimer = null;
+        let currentVisemeList = [];
+        let currentVisemeIndex = 0;
+        let audioUnlocked = false;
+        let currentTtsAudio = null;
+        let audioSafetyTimer = null;
+
+        function setAvatarEmotion(emotion) {
+            if (isSpeaking) return;
+            currentEmotion = emotion;
+            if (imgMap[emotion]) {
+                setAvatarVisual(imgMap[emotion], true);
+            }
+        }
+
+        // ==========================================
+        // 4. DESBLOQUEO DE AUDIO (KIOSK & WEB)
+        // ==========================================
+        function unlockAudioSystem() {
+            if (audioUnlocked) return;
+            audioUnlocked = true;
+            unlockOverlay.style.opacity = '0';
+            setTimeout(() => {
+                unlockOverlay.style.display = 'none';
+            }, 350);
+
+            speak("¡Hola! Soy MIA, tu bartender con inteligencia artificial. Toca cualquiera de mis cócteles para servírtelo.", 'feliz');
+        }
+
+        setTimeout(() => {
+            if (!audioUnlocked) {
+                unlockAudioSystem();
+            }
+        }, 1500);
+
+        window.addEventListener('keydown', (e) => {
+            if (!audioUnlocked) {
+                unlockAudioSystem();
+            }
+            if (e.key === '1') orderDrink('Paloma');
+            else if (e.key === '2') orderDrink('Margarita con toronja');
+            else if (e.key === '3') orderDrink('Tequila Citrus');
+            else if (e.key === '4') orderDrink('Paloma Dulce');
+            else if (e.key === 'Escape') emergencyStop();
+        });
+
+        // ==========================================
+        // 5. MOTOR DE LIP-SYNC FONÉTICO EN TIEMPO REAL
+        // Traduce texto real a fonemas y movimientos bucales sincrónicos
+        // ==========================================
+        function parseTextToVisemes(text, targetDurationMs) {
+            if (!text) return [];
+
+            // Detectar palabras y signos ortográficos
+            const tokens = text.match(/[\wáéíóúüñ]+|[.,!?;:]/gi) || [];
+            const rawVisemes = [];
+
+            for (let i = 0; i < tokens.length; i++) {
+                const token = tokens[i];
+
+                if (token === '.' || token === '!' || token === '?') {
+                    // Pausa larga de puntuación: boca se cierra con ligera sonrisa
+                    rawVisemes.push({ frame: imgMap.neutral, duration: 320, isPause: true });
+                } else if (token === ',' || token === ';' || token === ':') {
+                    // Pausa corta de coma
+                    rawVisemes.push({ frame: imgMap.feliz, duration: 200, isPause: true });
+                } else {
+                    const lower = token.toLowerCase();
+                    const vowels = lower.match(/[aeiouáéíóúü]/g);
+
+                    if (!vowels || vowels.length === 0) {
+                        rawVisemes.push({ frame: imgMap.hablando_semi_abierta, duration: 120 });
+                    } else {
+                        for (let j = 0; j < vowels.length; j++) {
+                            const v = vowels[j];
+                            if (v === 'a' || v === 'á' || v === 'e' || v === 'é') {
+                                // Vocales abiertas: mandíbula desciende y boca se abre
+                                rawVisemes.push({ frame: imgMap.hablando_media_abierta, duration: 155 });
+                            } else if (v === 'o' || v === 'ó' || v === 'u' || v === 'ú' || v === 'ü') {
+                                // Vocales redondeadas: labios en óvalo o redondeados
+                                rawVisemes.push({ frame: imgMap.hablando_pronunciando, duration: 160 });
+                            } else if (v === 'i' || v === 'í') {
+                                // Vocal cerrada: labios extendidos horizontalmente
+                                rawVisemes.push({ frame: imgMap.hablando_semi_abierta, duration: 130 });
+                            }
+
+                            // Micro-transición consonántica intermedia
+                            if (j < vowels.length - 1) {
+                                rawVisemes.push({ frame: imgMap.hablando, duration: 75 });
+                            }
+                        }
+                    }
+
+                    // Transición al final de cada palabra
+                    rawVisemes.push({ frame: imgMap.hablando_semi_abierta, duration: 80 });
+                }
+            }
+
+            if (rawVisemes.length === 0) {
+                return [{ frame: imgMap.hablando_semi_abierta, duration: targetDurationMs || 1000 }];
+            }
+
+            // Escala matemática exacta para coincidir al milisegundo con el audio
+            const totalRawMs = rawVisemes.reduce((sum, item) => sum + item.duration, 0);
+            const scaleFactor = targetDurationMs ? (targetDurationMs / totalRawMs) : 1;
+
+            return rawVisemes.map(item => ({
+                frame: item.frame,
+                duration: Math.max(50, Math.round(item.duration * scaleFactor)),
+                isPause: item.isPause || false
+            }));
+        }
+
+        function playNextVisemeStep() {
+            if (!isSpeaking) return;
+
+            if (currentVisemeIndex >= currentVisemeList.length) {
+                // Al terminar las palabras pero antes del fin de audio, reposar en expresión natural
+                setAvatarVisual(imgMap.feliz, true);
+                return;
+            }
+
+            const item = currentVisemeList[currentVisemeIndex];
+            setAvatarVisual(item.frame, true);
+            currentVisemeIndex++;
+
+            visemeScheduleTimer = setTimeout(() => {
+                playNextVisemeStep();
+            }, item.duration);
+        }
+
+        function startMouthAnimation(textOrDuration, durationMs = 2500, emotionAfter = 'neutral') {
+            stopMouthAnimation(null);
+            isSpeaking = true;
+
+            if (avatarMotion) avatarMotion.classList.add('speaking');
+            avatarFrame.className = 'avatar-frame speaking-glow';
+            ambientGlow.style.background = 'radial-gradient(circle, rgba(0, 240, 255, 0.22) 0%, rgba(0,0,0,0) 70%)';
+
+            let text = "";
+            let targetMs = durationMs;
+
+            if (typeof textOrDuration === 'string') {
+                text = textOrDuration;
+            } else if (typeof textOrDuration === 'number') {
+                targetMs = textOrDuration;
+                text = subtitleText.textContent || "";
+            }
+
+            currentVisemeList = parseTextToVisemes(text, targetMs);
+            currentVisemeIndex = 0;
+
+            playNextVisemeStep();
+
+            speechSafetyTimer = setTimeout(() => {
+                stopMouthAnimation(emotionAfter);
+            }, targetMs + 350);
+        }
+
+        function stopMouthAnimation(emotion = 'neutral') {
+            if (visemeScheduleTimer) {
+                clearTimeout(visemeScheduleTimer);
+                visemeScheduleTimer = null;
+            }
+            if (speechSafetyTimer) {
+                clearTimeout(speechSafetyTimer);
+                speechSafetyTimer = null;
+            }
+            isSpeaking = false;
+            currentVisemeList = [];
+            currentVisemeIndex = 0;
+
+            if (avatarMotion) avatarMotion.classList.remove('speaking');
+
+            if (emotion !== null) {
+                currentEmotion = emotion;
+                setAvatarVisual(imgMap[emotion] || imgMap.neutral, true);
+            }
+            avatarFrame.className = 'avatar-frame';
+            ambientGlow.style.background = 'radial-gradient(circle, rgba(0, 240, 255, 0.12) 0%, rgba(0,0,0,0) 70%)';
+        }
+
+        // ==========================================
+        // 6. MOTOR DE VOZ DUAL GARANTIZADO (GOOGLE TTS + SÍNTESIS NATIVA)
+        // ==========================================
+        function speak(text, emotion = 'neutral', onEndCallback = null) {
+            subtitleText.textContent = text;
+            currentEmotion = emotion;
+
+            if (currentTtsAudio) {
+                try {
+                    currentTtsAudio.pause();
+                    currentTtsAudio.currentTime = 0;
+                } catch(e) {}
+                currentTtsAudio = null;
+            }
+            if (audioSafetyTimer) {
+                clearTimeout(audioSafetyTimer);
+                audioSafetyTimer = null;
+            }
+
+            // Estimación precisa para español a 1.05x (aprox 68ms por carácter)
+            const estimatedDuration = Math.max(2000, Math.round(text.length * 68));
+
+            let hasFinished = false;
+            const finish = () => {
+                if (hasFinished) return;
+                hasFinished = true;
+                if (audioSafetyTimer) {
+                    clearTimeout(audioSafetyTimer);
+                    audioSafetyTimer = null;
+                }
+                setTimeout(() => {
+                    stopMouthAnimation(currentEmotion);
+                    if (onEndCallback) onEndCallback();
+                }, 100);
+            };
+
+            // Iniciar sincronización de labios fonéticos con el texto exacto
+            startMouthAnimation(text, estimatedDuration, emotion);
+
+            try {
+                const encoded = encodeURIComponent(text);
+                const audioUrl = `https://translate.google.com/translate_tts?ie=UTF-8&tl=es&client=tw-ob&q=${encoded}`;
+                const audio = new Audio(audioUrl);
+                currentTtsAudio = audio;
+                audio.playbackRate = 1.05;
+
+                audio.onloadedmetadata = () => {
+                    // Ajustar sincronización al milisegundo real si el audio reporta su duración
+                    if (audio.duration && isFinite(audio.duration)) {
+                        const trueMs = Math.round((audio.duration * 1000) / audio.playbackRate);
+                        if (Math.abs(trueMs - estimatedDuration) > 300) {
+                            startMouthAnimation(text, trueMs, emotion);
+                        }
+                    }
+                };
+
+                audio.onended = () => {
+                    finish();
+                };
+
+                audio.onerror = (err) => {
+                    console.warn("Google TTS audio error, fallback a Web Speech:", err);
+                    speakWithWebSpeech(text, estimatedDuration, finish);
+                };
+
+                const playPromise = audio.play();
+                if (playPromise !== undefined) {
+                    playPromise.catch((err) => {
+                        console.warn("Audio play() rechazado, usando Web Speech API:", err);
+                        speakWithWebSpeech(text, estimatedDuration, finish);
+                    });
+                }
+
+                audioSafetyTimer = setTimeout(finish, estimatedDuration + 1400);
+            } catch (err) {
+                speakWithWebSpeech(text, estimatedDuration, finish);
+            }
+        }
+
+        function speakWithWebSpeech(text, durationMs, finishCb) {
+            if (!('speechSynthesis' in window)) {
+                setTimeout(finishCb, durationMs);
+                return;
+            }
+            try {
+                window.speechSynthesis.cancel();
+                const utterance = new SpeechSynthesisUtterance(text);
+                utterance.lang = 'es-MX';
+                utterance.rate = 1.05;
+                utterance.pitch = 1.1;
+
+                const voices = window.speechSynthesis.getVoices();
+                const esVoice = voices.find(v => 
+                    v.lang.startsWith('es-MX') || 
+                    v.lang.startsWith('es-US') || 
+                    v.lang.startsWith('es-ES') || 
+                    v.lang.startsWith('es')
+                );
+                if (esVoice) utterance.voice = esVoice;
+
+                utterance.onstart = () => {
+                    startMouthAnimation(text, durationMs, currentEmotion);
+                };
+
+                // Sincronización palabra por palabra si el navegador lo soporta
+                utterance.onboundary = (event) => {
+                    if (event.name === 'word') {
+                        const word = text.substr(event.charIndex, event.charLength || 6).toLowerCase();
+                        const vowels = word.match(/[aeiouáéíóúü]/g);
+                        if (vowels && vowels.length > 0) {
+                            const firstV = vowels[0];
+                            if (firstV === 'o' || firstV === 'ó' || firstV === 'u' || firstV === 'ú') {
+                                setAvatarVisual(imgMap.hablando_pronunciando, true);
+                            } else if (firstV === 'a' || firstV === 'á' || firstV === 'e' || firstV === 'é') {
+                                setAvatarVisual(imgMap.hablando_media_abierta, true);
+                            } else {
+                                setAvatarVisual(imgMap.hablando_semi_abierta, true);
+                            }
+                        }
+                    }
+                };
+
+                utterance.onend = finishCb;
+                utterance.onerror = finishCb;
+                window.speechSynthesis.speak(utterance);
+                setTimeout(finishCb, durationMs + 800);
+            } catch(e) {
+                setTimeout(finishCb, durationMs);
+            }
+        }
+
+        // ==========================================
+        // 7. PARPADEO ORGÁNICO REALISTA
+        // ==========================================
+        function triggerBlink(callback) {
+            if (isSpeaking) return;
+            const returnSrc = currentDisplayedSrc;
+            setAvatarVisual(imgMap.blink, true);
+            setTimeout(() => {
+                if (!isSpeaking) {
+                    setAvatarVisual(returnSrc, true);
+                }
+                if (callback) callback();
+            }, 125);
+        }
+
+        function scheduleNextBlink() {
+            const delay = 3200 + Math.random() * 2600;
+            setTimeout(() => {
+                if (!isSpeaking && (currentEmotion === 'neutral' || currentEmotion === 'feliz')) {
+                    triggerBlink(() => {
+                        if (Math.random() < 0.16) {
+                            setTimeout(() => {
+                                if (!isSpeaking) triggerBlink();
+                            }, 200);
+                        }
+                    });
+                }
+                scheduleNextBlink();
+            }, delay);
+        }
+        scheduleNextBlink();
+
+        // ==========================================
+        // 8. BASE DE CONOCIMIENTO DE BEBIDAS Y CHAT
+        // ==========================================
+        const DRINKS = {
+            'paloma': {
+                name: 'Paloma',
+                ingredients: 'Tequila blanco, refresco de toronja y un toque de jugo de limón fresco'
+            },
+            'margarita': {
+                name: 'Margarita con toronja',
+                ingredients: 'Tequila blanco, licor de naranja, jugo de limón fresco y un splash de toronja'
+            },
+            'tequila citrus': {
+                name: 'Tequila Citrus',
+                ingredients: 'Tequila blanco, doble porción de jugo de limón y refresco cítrico de toronja'
+            },
+            'paloma dulce': {
+                name: 'Paloma Dulce',
+                ingredients: 'Tequila blanco, licor de naranja y refresco de toronja suave'
+            }
+        };
+
+        let lastSelectedDrink = 'Tequila Citrus';
+        let currentActiveOrder = null;
+        let lastCompletedAnnouncedId = null;
+
+        function processUserMessage(rawText) {
+            const text = (rawText || '').trim().toLowerCase();
+            if (!text) return;
+
+            // PRIORIDAD 1: Parada de Emergencia (palabras completas para no confundir 'prepara' con 'para')
+            if (/\b(para|alto|det[eé]n|detente|stop|emergencia)\b/i.test(text)) {
+                emergencyStop();
+                return;
+            }
+
+            // PRIORIDAD 2: Menú / Carta / Qué cócteles tienes (EVALUAR ANTES DE INGREDIENTES)
+            if (text.includes('coctel') || text.includes('cóctel') || text.includes('menu') || text.includes('menú') || text.includes('carta') || text.includes('bebida') || text.includes('trago') || text.includes('tienes') || text.includes('opciones') || text.includes('que hay') || text.includes('qué hay')) {
+                speak("Tengo 4 deliciosos cócteles: Paloma, Margarita con toronja, Tequila Citrus y Paloma Dulce. Puedes tocar cualquiera en el menú de la izquierda.", 'feliz');
+                return;
+            }
+
+            // PRIORIDAD 3: Preguntas de Ingredientes / Receta / Qué lleva
+            if (text.includes('ingrediente') || text.includes('lleva') || text.includes('receta') || text.includes('como se hace') || text.includes('cómo se hace') || text.includes('que contiene') || text.includes('qué contiene')) {
+                let targetKey = null;
+                if (text.includes('paloma dulce')) targetKey = 'paloma dulce';
+                else if (text.includes('paloma')) targetKey = 'paloma';
+                else if (text.includes('margarita')) targetKey = 'margarita';
+                else if (text.includes('citrus') || text.includes('tequila citrus')) targetKey = 'tequila citrus';
+                else if (currentActiveOrder && currentActiveOrder.drink) {
+                    const activeLower = currentActiveOrder.drink.toLowerCase();
+                    if (activeLower.includes('paloma dulce')) targetKey = 'paloma dulce';
+                    else if (activeLower.includes('paloma')) targetKey = 'paloma';
+                    else if (activeLower.includes('margarita')) targetKey = 'margarita';
+                    else if (activeLower.includes('citrus')) targetKey = 'tequila citrus';
+                } else if (lastSelectedDrink) {
+                    const lastLower = lastSelectedDrink.toLowerCase();
+                    if (lastLower.includes('paloma dulce')) targetKey = 'paloma dulce';
+                    else if (lastLower.includes('paloma')) targetKey = 'paloma';
+                    else if (lastLower.includes('margarita')) targetKey = 'margarita';
+                    else if (lastLower.includes('citrus')) targetKey = 'tequila citrus';
+                }
+
+                if (targetKey && DRINKS[targetKey]) {
+                    const drinkInfo = DRINKS[targetKey];
+                    if (currentActiveOrder && (currentActiveOrder.status === 'preparing' || currentActiveOrder.status === 'pending')) {
+                        speak(`Tu ${drinkInfo.name} que se está preparando lleva: ${drinkInfo.ingredients}. ¡Va a quedar sensacional!`, 'feliz');
+                    } else {
+                        speak(`${drinkInfo.name} lleva ${drinkInfo.ingredients}. Toca su botón para preparártela.`, 'feliz');
+                    }
+                } else {
+                    speak("Puedo prepararte cócteles con Tequila, Licor de naranja, Limón y Refresco de toronja. ¿De cuál te gustaría saber los ingredientes exactos?", 'pensando');
+                }
+                return;
+            }
+
+            // PRIORIDAD 4: Saludos
+            if (text.includes('hola') || text.includes('buenas') || text.includes('hey') || text.includes('saludos') || text.includes('buenos dias') || text.includes('buenas tardes')) {
+                speak("¡Hola! Qué gusto saludarte. Soy MIA, tu bartender robótica con inteligencia artificial. ¿Qué te gustaría ordenar hoy?", 'feliz');
+                return;
+            }
+
+            // PRIORIDAD 5: Identidad
+            if (text.includes('quien eres') || text.includes('quién eres') || text.includes('como te llamas') || text.includes('cómo te llamas') || text.includes('nombre') || text.includes('que eres') || text.includes('qué eres')) {
+                speak("Soy MIA, una bartender inteligente robotizada desarrollada para la Casa Abierta. Cuento con dispensado automatizado, visión y voz por inteligencia artificial.", 'feliz');
+                return;
+            }
+
+            // PRIORIDAD 6: Chistes / Humor
+            if (text.includes('chiste') || text.includes('broma') || text.includes('gracioso')) {
+                const chistes = [
+                    "¿Por qué los robots nunca nos emborrachamos? Porque nos desconectamos antes del último trago. ¡Jajaja!",
+                    "¿Qué le dice un cable a otro? ¡Sígueme la corriente! ¡Salud!",
+                    "¿Qué hace una abeja en el gimnasio? ¡Zum-ba! ¡Espero te guste!"
+                ];
+                const chisteElegido = chistes[Math.floor(Math.random() * chistes.length)];
+                speak(chisteElegido, 'riendose');
+                return;
+            }
+
+            // PRIORIDAD 7: Pedidos por voz
+            if (text.includes('paloma dulce')) {
+                orderDrink('Paloma Dulce');
+            } else if (text.includes('margarita')) {
+                orderDrink('Margarita con toronja');
+            } else if (text.includes('citrus') || text.includes('tequila citrus')) {
+                orderDrink('Tequila Citrus');
+            } else if (text.includes('paloma')) {
+                orderDrink('Paloma');
+            } else if (text.includes('gracias')) {
+                speak("¡Con muchísimo gusto! Que disfrutes tu bebida y que tengas un día excelente.", 'feliz');
+            } else {
+                speak(`Entendido. Puedes tocar cualquiera de mis 4 cócteles en el menú de la izquierda.`, 'pensando');
+            }
+        }
+
+        // ==========================================
+        // 9. RECONOCIMIENTO DE VOZ POR MICRÓFONO
+        // ==========================================
+        let recognition = null;
+        let isListening = false;
+
+        const SpeechRec = window.SpeechRecognition || window.webkitSpeechRecognition;
+        if (SpeechRec) {
+            try {
+                recognition = new SpeechRec();
+                recognition.continuous = false;
+                recognition.interimResults = false;
+                recognition.lang = 'es-MX';
+
+                recognition.onstart = () => {
+                    isListening = true;
+                    btnMic.classList.add('listening');
+                    stateText.textContent = 'ESCUCHANDO...';
+                    stateText.style.color = '#ff0055';
+                    stateDetail.textContent = 'Habla ahora, te estoy escuchando con atención...';
+                    avatarFrame.className = 'avatar-frame listening-glow';
+                    setAvatarEmotion('hablando_semi_abierta');
+                };
+
+                recognition.onresult = (event) => {
+                    const transcript = event.results[0][0].transcript;
+                    subtitleText.textContent = `Tú: "${transcript}"`;
+                    processUserMessage(transcript);
+                };
+
+                recognition.onerror = (event) => {
+                    console.warn('SpeechRecognition error:', event.error);
+                    stopListeningUI();
+                    if (event.error === 'not-allowed') {
+                        infoModal.style.display = 'flex';
+                    }
+                };
+
+                recognition.onend = () => {
+                    stopListeningUI();
+                };
+            } catch(e) {
+                console.warn("SpeechRec init error:", e);
+            }
+        }
+
+        function stopListeningUI() {
+            isListening = false;
+            btnMic.classList.remove('listening');
+            if (stateText.textContent === 'ESCUCHANDO...') {
+                stateText.textContent = 'CONECTADA';
+                stateText.style.color = '#00f0ff';
+                stateDetail.textContent = 'Toca una bebida en el menú o hazle una pregunta a MIA';
+                avatarFrame.className = 'avatar-frame';
+                setAvatarEmotion('neutral');
+            }
+        }
+
+        function toggleVoiceInput() {
+            if (!audioUnlocked) unlockAudioSystem();
+            if (!recognition) {
+                infoModal.style.display = 'flex';
+                return;
+            }
+            if (isListening) {
+                recognition.stop();
+            } else {
+                try {
+                    recognition.start();
+                } catch(e) {
+                    recognition.stop();
+                }
+            }
+        }
+
+        function closeInfoModal() {
+            infoModal.style.display = 'none';
+        }
+
+        // ==========================================
+        // 10. SINCRONIZACIÓN FIREBASE EN TIEMPO REAL
+        // ==========================================
+        let isRobotConnected = false;
+        let simulatedOrderTimer = null;
+        let orderWatchdogTimer = null;
+
+        db.ref('.info/connected').on('value', (snap) => {
+            if (snap.val() === true) {
+                statusDot.style.background = '#00ff88';
+                statusDot.style.boxShadow = '0 0 10px #00ff88';
+                statusLabel.textContent = 'MIA Cloud: Conectada';
+            } else {
+                statusDot.style.background = '#ff0055';
+                statusDot.style.boxShadow = '0 0 10px #ff0055';
+                statusLabel.textContent = 'MIA Cloud: Reconectando...';
+            }
+        });
+
+        db.ref('dispenser/heartbeat').on('value', (snap) => {
+            const hb = snap.val();
+            if (!hb) {
+                isRobotConnected = false;
+                robotLabel.textContent = 'Robot: Sin Datos';
+                robotLabel.style.color = '#94a3b8';
+                robotIcon.style.color = '#94a3b8';
+                return;
+            }
+            const diff = Date.now() - (hb.timestamp || 0);
+            isRobotConnected = (diff < 15000);
+            if (isRobotConnected) {
+                robotLabel.textContent = hb.is_busy ? 'Robot: Preparando' : 'Robot: En Línea';
+                robotLabel.style.color = hb.is_busy ? '#ff8800' : '#00ff88';
+                robotIcon.style.color = hb.is_busy ? '#ff8800' : '#00ff88';
+            } else {
+                robotLabel.textContent = 'Robot: Fuera de Línea';
+                robotLabel.style.color = '#94a3b8';
+                robotIcon.style.color = '#94a3b8';
+            }
+        });
+
+        db.ref('dispenser/order').on('value', (snap) => {
+            const order = snap.val();
+            if (!order || !order.status) return;
+
+            const drinkName = order.drink || lastSelectedDrink || 'Cóctel';
+
+            if (order.status === 'preparing') {
+                currentActiveOrder = order;
+                lastSelectedDrink = drinkName;
+                stateText.textContent = 'PREPARANDO';
+                stateText.style.color = '#ff8800';
+                stateDetail.textContent = `Sirviendo ${drinkName}...`;
+                avatarFrame.className = 'avatar-frame preparing-glow';
+                ambientGlow.style.background = 'radial-gradient(circle, rgba(255, 140, 0, 0.22) 0%, rgba(0,0,0,0) 70%)';
+                
+                if (!isSpeaking) {
+                    currentEmotion = 'feliz';
+                    avatarImg.src = imgMap.feliz;
+                }
+            } 
+            else if (order.status === 'completed') {
+                if (lastCompletedAnnouncedId === order.id) {
+                    return;
+                }
+
+                const orderAge = Date.now() - (order.timestamp || order.completed_at || 0);
+                if (orderAge > 25000 && !currentActiveOrder) {
+                    lastCompletedAnnouncedId = order.id;
+                    stateText.textContent = 'LISTO';
+                    stateText.style.color = '#00f0ff';
+                    stateDetail.textContent = 'Toca una bebida en el menú o hazle una pregunta a MIA';
+                    clearActiveDrinkButtons();
+                    return;
+                }
+
+                completeOrderVisuals(drinkName, order.id);
+            }
+        });
+
+        db.ref('dispenser/telemetry').on('value', (snap) => {
+            const telem = snap.val();
+            if (!telem || !telem.action) return;
+            if (stateText.textContent === 'PREPARANDO' || stateText.textContent === 'ENVIADO') {
+                stateDetail.textContent = telem.action;
+            }
+        });
+
+        // Sincronización en tiempo real del menú de cócteles desde Firebase
+        db.ref('config/recipes').on('value', (snapshot) => {
+            const recipes = snapshot.val();
+            if (!recipes) return;
+            const menuContainer = document.getElementById('dynamic-menu-container');
+            if (!menuContainer) return;
+
+            menuContainer.innerHTML = '';
+            let index = 1;
+            Object.values(recipes).forEach(r => {
+                if (r.active === false) return;
+                const item = document.createElement('div');
+                item.className = 'menu-item';
+                item.dataset.drink = r.name;
+                item.onclick = () => orderDrink(r.name);
+
+                const emoji = r.emoji || '🍹';
+                const color = r.color || '#00f0ff';
+
+                item.innerHTML = `
+                    <span class="item-label">
+                        <span style="font-size: 1.25rem; margin-right: 5px;">${emoji}</span>
+                        <span>${r.name}</span>
+                    </span>
+                    <span class="num">[${index}]</span>
+                `;
+                menuContainer.appendChild(item);
+                index++;
+            });
+        });
+
+        function clearActiveDrinkButtons() {
+            document.querySelectorAll('.menu-item').forEach(el => el.classList.remove('active-drink'));
+        }
+
+        function completeOrderVisuals(drinkName, orderId) {
+            if (simulatedOrderTimer) { clearTimeout(simulatedOrderTimer); simulatedOrderTimer = null; }
+            if (orderWatchdogTimer) { clearTimeout(orderWatchdogTimer); orderWatchdogTimer = null; }
+
+            currentActiveOrder = null;
+            lastCompletedAnnouncedId = orderId;
+            clearActiveDrinkButtons();
+
+            stateText.textContent = '¡LISTO!';
+            stateText.style.color = '#00ff88';
+            stateDetail.textContent = `¡${drinkName} servida con éxito!`;
+            avatarFrame.className = 'avatar-frame success-glow';
+            ambientGlow.style.background = 'radial-gradient(circle, rgba(0, 255, 136, 0.22) 0%, rgba(0,0,0,0) 70%)';
+
+            speak(`¡Con mucho gusto! Tu ${drinkName} ya está perfectamente servida. ¡Salud y que la disfrutes!`, 'feliz');
+
+            setTimeout(() => {
+                stateText.textContent = 'LISTO';
+                stateText.style.color = '#00f0ff';
+                stateDetail.textContent = 'Toca una bebida en el menú o hazle una pregunta a MIA';
+                avatarFrame.className = 'avatar-frame';
+                ambientGlow.style.background = 'radial-gradient(circle, rgba(0, 240, 255, 0.12) 0%, rgba(0,0,0,0) 70%)';
+                if (!isSpeaking) avatarImg.src = imgMap.neutral;
+            }, 7500);
+        }
+
+        // ==========================================
+        // 11. FUNCIÓN PARA ORDENAR CÓCTEL (0 ms LATENCIA)
+        // ==========================================
+        function orderDrink(drinkName) {
+            if (!drinkName) return;
+
+            if (currentActiveOrder && (currentActiveOrder.status === 'preparing' || currentActiveOrder.status === 'pending')) {
+                speak(`Ya estoy preparando tu ${currentActiveOrder.drink}. Espera un momento a que termine antes de pedir otra bebida.`, 'pensando');
+                return;
+            }
+
+            if (simulatedOrderTimer) { clearTimeout(simulatedOrderTimer); simulatedOrderTimer = null; }
+            if (orderWatchdogTimer) { clearTimeout(orderWatchdogTimer); orderWatchdogTimer = null; }
+
+            // 1. ACTUALIZAR ESTADO VISUAL INMEDIATAMENTE (0 ms de latencia)
+            lastSelectedDrink = drinkName;
+            stateText.textContent = 'PREPARANDO';
+            stateText.style.color = '#ff8800';
+            stateDetail.textContent = `Iniciando preparación de ${drinkName}...`;
+            avatarFrame.className = 'avatar-frame preparing-glow';
+            ambientGlow.style.background = 'radial-gradient(circle, rgba(255, 140, 0, 0.22) 0%, rgba(0,0,0,0) 70%)';
+
+            clearActiveDrinkButtons();
+            document.querySelectorAll('.menu-item').forEach(b => {
+                if (b.dataset.drink && drinkName.toLowerCase().includes(b.dataset.drink.toLowerCase())) {
+                    b.classList.add('active-drink');
+                }
+            });
+
+            const orderId = 'ord_' + Date.now();
+            currentActiveOrder = {
+                id: orderId,
+                drink: drinkName,
+                status: 'pending'
+            };
+
+            // 2. REGISTRAR EN FIREBASE
+            db.ref('dispenser/order').set({
+                id: orderId,
+                drink: drinkName,
+                status: 'pending',
+                timestamp: Date.now()
+            });
+
+            db.ref('dispenser/telemetry').set({
+                status: 'busy',
+                action: `Iniciando preparación de ${drinkName}...`,
+                step: 0,
+                total_steps: 0,
+                timestamp: Date.now()
+            });
+
+            // 3. MIA habla y mueve la boca inmediatamente
+            speak(`¡Excelente elección! Ya estoy preparando tu ${drinkName}.`, 'feliz');
+
+            // 4. MODO SIMULADO AUTOMÁTICO SI EL ROBOT ESTÁ FUERA DE LÍNEA
+            // Garantiza que la interfaz NUNCA se quede trabada
+            if (!isRobotConnected) {
+                simulateDrinkPreparation(orderId, drinkName);
+            } else {
+                // Watchdog de 18 segundos por si se desconecta el hardware en pleno dispensado
+                orderWatchdogTimer = setTimeout(() => {
+                    if (currentActiveOrder && currentActiveOrder.id === orderId) {
+                        console.warn("Watchdog timeout: El robot no completó la orden en 18s.");
+                        completeOrderVisuals(drinkName, orderId);
+                    }
+                }, 18000);
+            }
+        }
+
+        function simulateDrinkPreparation(orderId, drinkName) {
+            simulatedOrderTimer = setTimeout(() => {
+                if (!currentActiveOrder || currentActiveOrder.id !== orderId) return;
+                stateDetail.textContent = `Sirviendo Tequila y licor base... (Paso 1/3)`;
+                db.ref('dispenser/telemetry').patch({
+                    action: `Sirviendo licor: paso 1 de 3...`,
+                    step: 1, total_steps: 3
+                });
+
+                simulatedOrderTimer = setTimeout(() => {
+                    if (!currentActiveOrder || currentActiveOrder.id !== orderId) return;
+                    stateDetail.textContent = `Agregando jugo de limón fresco... (Paso 2/3)`;
+                    db.ref('dispenser/telemetry').patch({
+                        action: `Dosificando zumo cítrico: paso 2 de 3...`,
+                        step: 2, total_steps: 3
+                    });
+
+                    simulatedOrderTimer = setTimeout(() => {
+                        if (!currentActiveOrder || currentActiveOrder.id !== orderId) return;
+                        stateDetail.textContent = `Completando con refresco de toronja... (Paso 3/3)`;
+                        db.ref('dispenser/telemetry').patch({
+                            action: `Completando con refresco: paso 3 de 3...`,
+                            step: 3, total_steps: 3
+                        });
+
+                        simulatedOrderTimer = setTimeout(() => {
+                            if (!currentActiveOrder || currentActiveOrder.id !== orderId) return;
+                            db.ref('dispenser/order').patch({
+                                status: 'completed',
+                                drink: drinkName,
+                                id: orderId,
+                                completed_at: Date.now()
+                            });
+                            db.ref('dispenser/telemetry').patch({
+                                action: `¡${drinkName} servida con éxito!`,
+                                status: 'idle',
+                                step: 3, total_steps: 3
+                            });
+                            completeOrderVisuals(drinkName, orderId);
+                        }, 2200);
+
+                    }, 2400);
+
+                }, 2400);
+
+            }, 2400);
+        }
+
+        // ==========================================
+        // 12. PARADA DE EMERGENCIA
+        // ==========================================
+        function emergencyStop() {
+            if (simulatedOrderTimer) { clearTimeout(simulatedOrderTimer); simulatedOrderTimer = null; }
+            if (orderWatchdogTimer) { clearTimeout(orderWatchdogTimer); orderWatchdogTimer = null; }
+
+            db.ref('dispenser/emergency').set({
+                stop: true,
+                timestamp: Date.now()
+            });
+
+            currentActiveOrder = null;
+            clearActiveDrinkButtons();
+
+            stateText.textContent = 'PARADA DE EMERGENCIA';
+            stateText.style.color = '#ff0055';
+            stateDetail.textContent = 'Todos los motores y bombas han sido detenidos';
+            avatarFrame.className = 'avatar-frame listening-glow';
+            ambientGlow.style.background = 'radial-gradient(circle, rgba(255, 0, 85, 0.25) 0%, rgba(0,0,0,0) 70%)';
+
+            speak("Parada de emergencia activada. Deteniendo todos los motores y bombas del robot.", 'enojada');
+
+            setTimeout(() => {
+                stateText.textContent = 'CONECTADA';
+                stateText.style.color = '#00f0ff';
+                stateDetail.textContent = 'Toca una bebida en el menú o hazle una pregunta a MIA';
+                avatarFrame.className = 'avatar-frame';
+                setAvatarEmotion('neutral');
+            }, 6000);
+        }
+    </script>
+</body>
+</html>

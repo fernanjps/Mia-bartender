@@ -1,3 +1,4 @@
+import os
 import cv2
 import base64
 import numpy as np
@@ -109,28 +110,29 @@ class Eye:
             return frame if ret else None
 
     def capture_image(self):
-        """Captura una imagen, la guarda en disco y la convierte a base64."""
-        frame = self.capture_frame()
-        if frame is None:
-            return None
-
-        max_size = 800
-        height, width = frame.shape[:2]
-        if max(height, width) > max_size:
-            scale = max_size / max(height, width)
-            frame = cv2.resize(frame, (int(width * scale), int(height * scale)))
-
+        """Captura una imagen y la convierte a base64, garantizando cierre de cámara."""
         try:
-            cv2.imwrite("temp_vision.jpg", frame)
-            print("💾 Foto física guardada como temp_vision.jpg")
-        except Exception as e:
-            print("Fallo menor al guardar temp_vision.jpg:", e)
-            
-        _, buffer = cv2.imencode('.jpg', frame)
-        image_b64 = base64.b64encode(buffer).decode('utf-8')
+            frame = self.capture_frame()
+            if frame is None:
+                return None
 
-        self._close_camera()
-        return image_b64
+            max_size = 800
+            height, width = frame.shape[:2]
+            if max(height, width) > max_size:
+                scale = max_size / max(height, width)
+                frame = cv2.resize(frame, (int(width * scale), int(height * scale)))
+
+            if os.getenv("MIA_DEBUG_VISION", "").lower() in ("1", "true", "yes"):
+                try:
+                    cv2.imwrite("temp_vision.jpg", frame)
+                    print("💾 Foto física guardada como temp_vision.jpg")
+                except Exception as e:
+                    print("Fallo menor al guardar temp_vision.jpg:", e)
+
+            _, buffer = cv2.imencode('.jpg', frame)
+            return base64.b64encode(buffer).decode('utf-8')
+        finally:
+            self._close_camera()
 
     # ------------------------------------------------------------------
     # Detección de cambios

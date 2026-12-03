@@ -48,11 +48,57 @@ class Voice:
         
         # Callback para emitir el audio Base64 hacia el navegador
         self.on_audio_ready = None
+        self.local_playback_check = None
+        self._local_proc = None
 
         self._worker = threading.Thread(
             target=self._process_queue, daemon=True, name="VoiceWorker"
         )
         self._worker.start()
+
+    def _stop_local_playback(self):
+        proc = self._local_proc
+        if proc is not None and proc.poll() is None:
+            try:
+                proc.terminate()
+            except Exception:
+                pass
+
+    def _play_local_audio(self, audio_bytes, suffix=".mp3"):
+        """Reproduce audio localmente por el parlante USB cuando no hay navegador conectado."""
+        player = shutil.which("ffplay")
+        if player:
+            cmd = [player, "-nodisp", "-autoexit", "-loglevel", "quiet"]
+        elif suffix == ".wav" and shutil.which("aplay"):
+            cmd = [shutil.which("aplay"), "-q"]
+        else:
+            print("⚠️ [VOICE] No se encontró reproductor local (ffplay/aplay).")
+            return False
+
+        tmp_path = None
+        try:
+            fd, tmp_path = tempfile.mkstemp(suffix=suffix)
+            os.close(fd)
+            with open(tmp_path, "wb") as f:
+                f.write(audio_bytes)
+            self._local_proc = subprocess.Popen(
+                cmd + [tmp_path],
+                stdout=subprocess.DEVNULL,
+                stderr=subprocess.DEVNULL,
+            )
+            self._local_proc.wait(timeout=25)
+            return self._local_proc.returncode == 0
+        except Exception as e:
+            print(f"⚠️ [VOICE] Error en reproducción local ({player or 'aplay'}): {e}")
+            self._stop_local_playback()
+            return False
+        finally:
+            self._local_proc = None
+            if tmp_path and os.path.exists(tmp_path):
+                try:
+                    os.remove(tmp_path)
+                except Exception:
+                    pass
 
     def _synthesize_offline_wav(self, text, is_en=False):
         """Fallback offline usando espeak-ng / espeak si no hay internet en Edge-TTS."""
@@ -94,6 +140,7 @@ class Voice:
         print(f"🔊 MIA dice [{voice_name}]: {text}")
 
         audio_bytes = b""
+        audio_suffix = ".mp3"
         try:
             communicate = edge_tts.Communicate(text, voice_name)
 
@@ -111,8 +158,13 @@ class Voice:
         try:
             if not audio_bytes:
                 audio_bytes = self._synthesize_offline_wav(text, is_en=is_en)
+                if audio_bytes:
+                    audio_suffix = ".wav"
 
-            if audio_bytes:
+            play_local = bool(self.local_playback_check and self.local_playback_check())
+            if audio_bytes and play_local:
+                self._play_local_audio(audio_bytes, suffix=audio_suffix)
+            elif audio_bytes:
                 audio_b64 = base64.b64encode(audio_bytes).decode('utf-8')
                 if self.on_audio_ready:
                     self.on_audio_ready(text, audio_b64)
@@ -129,6 +181,7 @@ class Voice:
         
     def clear_queue(self):
         """Vacía la cola de voz para interrupciones"""
+        self._stop_local_playback()
         with self._speech_queue.mutex:
             self._speech_queue.queue.clear()
 
@@ -154,4 +207,5 @@ class Voice:
     def stop(self):
         """Detiene el worker"""
         self._running = False
+        self._stop_local_playback()
         self._speech_queue.put(None)

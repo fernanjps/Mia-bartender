@@ -1,0 +1,332 @@
+<?xml version="1.0" encoding="utf-8"?>
+<androidx.coordinatorlayout.widget.CoordinatorLayout 
+    xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    xmlns:tools="http://schemas.android.com/tools"
+    android:id="@+id/root_layout"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="@color/bg_dark">
+
+    <androidx.core.widget.NestedScrollView
+        android:id="@+id/scroll_main"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:fillViewport="true"
+        android:clipToPadding="false"
+        android:paddingBottom="84dp">
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="vertical"
+            android:paddingHorizontal="14dp"
+            android:paddingTop="12dp">
+
+            <!-- BARRA SUPERIOR ELEGANTE DE SPEAKEASY -->
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="horizontal"
+                android:gravity="center_vertical"
+                android:layout_marginBottom="14dp">
+
+                <!-- AVATAR BARTENDER LOGO -->
+                <com.google.android.material.card.MaterialCardView
+                    android:layout_width="40dp"
+                    android:layout_height="40dp"
+                    app:cardCornerRadius="20dp"
+                    app:strokeColor="@color/neon_cyan"
+                    app:strokeWidth="1.5dp"
+                    app:cardBackgroundColor="#0D1322"
+                    android:layout_marginEnd="10dp">
+
+                    <ImageView
+                        android:layout_width="match_parent"
+                        android:layout_height="match_parent"
+                        android:src="@drawable/img_mia_avatar"
+                        android:scaleType="centerCrop"
+                        android:padding="0dp"
+                        android:contentDescription="MIA Avatar" />
+                </com.google.android.material.card.MaterialCardView>
+
+                <!-- NOMBRE DEL BAR -->
+                <LinearLayout
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:orientation="vertical">
+
+                    <TextView
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:text="MIA LOUNGE"
+                        android:textColor="@color/text_primary"
+                        android:textSize="17sp"
+                        android:textStyle="bold"
+                        android:letterSpacing="0.06" />
+
+                    <TextView
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:text="Coctelería Robótica • Asistente IA"
+                        android:textColor="@color/neon_cyan"
+                        android:textSize="10.5sp" />
+                </LinearLayout>
+
+                <!-- BOTÓN DISCRETO ADMIN / CALIBRACIÓN -->
+                <ImageButton
+                    android:id="@+id/btn_admin_calibration"
+                    android:layout_width="34dp"
+                    android:layout_height="34dp"
+                    android:layout_marginEnd="6dp"
+                    android:background="?attr/selectableItemBackgroundBorderless"
+                    android:src="@android:drawable/ic_menu_manage"
+                    app:tint="@color/text_secondary"
+                    android:contentDescription="Admin y calibración" />
+
+                <!-- STATUS PILL -->
+                <com.google.android.material.card.MaterialCardView
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    app:cardBackgroundColor="#0D1322"
+                    app:strokeColor="@color/card_stroke"
+                    app:strokeWidth="1dp"
+                    app:cardCornerRadius="16dp">
+
+                    <LinearLayout
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:orientation="horizontal"
+                        android:gravity="center_vertical"
+                        android:paddingHorizontal="10dp"
+                        android:paddingVertical="5dp">
+
+                        <View
+                            android:id="@+id/view_status_dot"
+                            android:layout_width="7dp"
+                            android:layout_height="7dp"
+                            android:background="@drawable/shape_dot_online"
+                            android:layout_marginEnd="5dp" />
+
+                        <TextView
+                            android:id="@+id/tv_robot_status"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:text="En Línea"
+                            android:textColor="@color/neon_green"
+                            android:textSize="10.5sp"
+                            android:textStyle="bold" />
+                    </LinearLayout>
+                </com.google.android.material.card.MaterialCardView>
+            </LinearLayout>
+
+            <!-- CÁPSULA DINÁMICA DE ESTADO DEL PEDIDO (COMPACTA) -->
+            <com.google.android.material.card.MaterialCardView
+                android:id="@+id/card_order_status"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginBottom="16dp"
+                app:cardBackgroundColor="@color/card_bg"
+                app:strokeColor="@color/card_stroke"
+                app:strokeWidth="1dp"
+                app:cardCornerRadius="14dp"
+                app:cardElevation="2dp">
+
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:orientation="vertical"
+                    android:padding="12dp">
+
+                    <LinearLayout
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:orientation="horizontal"
+                        android:gravity="center_vertical"
+                        android:layout_marginBottom="4dp">
+
+                        <TextView
+                            android:layout_width="0dp"
+                            android:layout_height="wrap_content"
+                            android:layout_weight="1"
+                            android:text="BARRA ROBÓTICA"
+                            android:textColor="@color/neon_cyan"
+                            android:textSize="9.5sp"
+                            android:textStyle="bold"
+                            android:letterSpacing="0.1" />
+
+                        <TextView
+                            android:id="@+id/tv_order_step_badge"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:text="DISPONIBLE"
+                            android:textColor="@color/neon_green"
+                            android:textSize="9.5sp"
+                            android:textStyle="bold"
+                            android:background="@drawable/shape_badge_bg"
+                            android:paddingHorizontal="6dp"
+                            android:paddingVertical="2dp" />
+                    </LinearLayout>
+
+                    <TextView
+                        android:id="@+id/tv_current_drink_title"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:text="Barra Lista para Servirte"
+                        android:textColor="@color/text_primary"
+                        android:textSize="14.5sp"
+                        android:textStyle="bold" />
+
+                    <TextView
+                        android:id="@+id/tv_current_action_detail"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:text="Toca cualquier cóctel de la carta para pedirlo."
+                        android:textColor="@color/text_secondary"
+                        android:textSize="11.5sp"
+                        android:layout_marginTop="2dp" />
+
+                    <ProgressBar
+                        android:id="@+id/progress_order"
+                        style="?android:attr/progressBarStyleHorizontal"
+                        android:layout_width="match_parent"
+                        android:layout_height="4dp"
+                        android:max="100"
+                        android:progress="0"
+                        android:progressTint="@color/neon_cyan"
+                        android:progressBackgroundTint="@color/card_stroke"
+                        android:visibility="gone"
+                        android:layout_marginTop="8dp" />
+                </LinearLayout>
+            </com.google.android.material.card.MaterialCardView>
+
+            <!-- CÁPSULA DE ASISTENTE DE VOZ CONTINUA MIA -->
+            <com.google.android.material.card.MaterialCardView
+                android:id="@+id/card_voice_assistant"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginBottom="14dp"
+                app:cardBackgroundColor="#0D1628"
+                app:strokeColor="@color/neon_cyan"
+                app:strokeWidth="1.2dp"
+                app:cardCornerRadius="14dp"
+                app:cardElevation="2dp">
+
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:orientation="horizontal"
+                    android:gravity="center_vertical"
+                    android:paddingHorizontal="12dp"
+                    android:paddingVertical="9dp">
+
+                    <!-- Mic Pulse Icon -->
+                    <ImageView
+                        android:id="@+id/iv_voice_mic_icon"
+                        android:layout_width="22dp"
+                        android:layout_height="22dp"
+                        android:src="@android:drawable/ic_btn_speak_now"
+                        app:tint="@color/neon_cyan"
+                        android:layout_marginEnd="9dp"
+                        android:contentDescription="Micrófono" />
+
+                    <!-- Status Text -->
+                    <LinearLayout
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:layout_weight="1"
+                        android:orientation="vertical">
+
+                        <TextView
+                            android:id="@+id/tv_voice_title"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:text="TOCA PARA HABLAR CON MIA"
+                            android:textColor="@color/neon_cyan"
+                            android:textSize="11sp"
+                            android:textStyle="bold"
+                            android:letterSpacing="0.05" />
+
+                        <TextView
+                            android:id="@+id/tv_voice_hint"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:text="Pulsa el micrófono y pide tu cóctel sin pitidos"
+                            android:textColor="@color/text_secondary"
+                            android:textSize="10.5sp" />
+                    </LinearLayout>
+
+                    <!-- Toggle Mute / Unmute Button -->
+                    <com.google.android.material.button.MaterialButton
+                        android:id="@+id/btn_toggle_voice"
+                        style="@style/Widget.Material3.Button.IconButton"
+                        android:layout_width="42dp"
+                        android:layout_height="42dp"
+                        android:padding="0dp"
+                        android:insetLeft="0dp"
+                        android:insetRight="0dp"
+                        android:insetTop="0dp"
+                        android:insetBottom="0dp"
+                        app:icon="@android:drawable/ic_btn_speak_now"
+                        app:iconGravity="textStart"
+                        app:iconPadding="0dp"
+                        app:iconTint="@color/neon_cyan"
+                        app:backgroundTint="#1A253F"
+                        android:contentDescription="Alternar escucha de voz" />
+                </LinearLayout>
+            </com.google.android.material.card.MaterialCardView>
+
+            <!-- TÍTULO DE SECCIÓN -->
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="CARTA DE CÓCTELES"
+                android:textColor="@color/neon_cyan"
+                android:textSize="11sp"
+                android:textStyle="bold"
+                android:letterSpacing="0.14"
+                android:layout_marginBottom="10dp" />
+
+            <!-- LISTA DE CÓCTELES (COMPACTA) -->
+            <LinearLayout
+                android:id="@+id/container_cocktails"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="vertical" />
+
+        </LinearLayout>
+    </androidx.core.widget.NestedScrollView>
+
+    <!-- BOTÓN INFERIOR FLOTANTE ELEGANTE DE EMERGENCIA -->
+    <com.google.android.material.card.MaterialCardView
+        android:id="@+id/card_emergency_stop"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_gravity="bottom"
+        android:layout_marginHorizontal="14dp"
+        android:layout_marginBottom="12dp"
+        app:cardBackgroundColor="#EE0D121D"
+        app:strokeColor="#66FF0055"
+        app:strokeWidth="1dp"
+        app:cardCornerRadius="14dp"
+        app:cardElevation="6dp">
+
+        <com.google.android.material.button.MaterialButton
+            android:id="@+id/btn_emergency_stop"
+            android:layout_width="match_parent"
+            android:layout_height="44dp"
+            android:text="PARADA DE EMERGENCIA (STAFF)"
+            android:textColor="@color/neon_red"
+            android:textSize="11.5sp"
+            android:textStyle="bold"
+            android:letterSpacing="0.08"
+            app:icon="@android:drawable/ic_delete"
+            app:iconTint="@color/neon_red"
+            app:iconSize="16dp"
+            app:backgroundTint="#22FF0055"
+            app:cornerRadius="14dp"
+            style="@style/Widget.Material3.Button.TextButton" />
+    </com.google.android.material.card.MaterialCardView>
+
+</androidx.coordinatorlayout.widget.CoordinatorLayout>

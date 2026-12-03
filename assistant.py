@@ -64,6 +64,7 @@ class VoiceAssistant:
         self.voice.on_audio_ready = lambda text, b64: self.set_state(
             "audio_payload_chunk", {"text": text, "audio": b64}
         )
+        self.voice.local_playback_check = lambda: self.clients_connected <= 0
 
         if self.ear:
             self.ear.set_mute_check(lambda: self._speaking_lock.locked() or self.voice.is_speaking)

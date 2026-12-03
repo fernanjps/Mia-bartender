@@ -89,7 +89,7 @@ class Ear:
             return
 
         self.recognizer = sr.Recognizer()
-        self.recognizer.pause_threshold = 0.6
+        self.recognizer.pause_threshold = 1.1
         self.recognizer.dynamic_energy_threshold = False
         self.recognizer.energy_threshold = MIN_ENERGY_THRESHOLD
         self.microphone = sr.Microphone(device_index=self.device_index)
@@ -117,6 +117,11 @@ class Ear:
                     candidates.append((i, info))
             if not candidates:
                 return None, None
+            for preferred in ("pipewire", "default"):
+                for i, info in candidates:
+                    if str(info.get("name", "")).strip().lower() == preferred:
+                        print(f"🎙️ [EAR] Micrófono compartido ({preferred}): #{i} {info['name']}")
+                        return i, int(info.get("defaultSampleRate", 16000))
             if MICROPHONE_NAME:
                 for i, info in candidates:
                     if MICROPHONE_NAME.lower() in str(info.get("name", "")).lower():
@@ -136,7 +141,7 @@ class Ear:
         try:
             with self.microphone as source:
                 self.recognizer.adjust_for_ambient_noise(source, duration=AMBIENT_NOISE_DURATION)
-            self.recognizer.energy_threshold = min(4000, max(MIN_ENERGY_THRESHOLD, self.recognizer.energy_threshold))
+            self.recognizer.energy_threshold = min(650, max(MIN_ENERGY_THRESHOLD, self.recognizer.energy_threshold))
         except Exception as e:
             print(f"⚠️ [EAR] Error calibrando: {e}")
         print(f"🎤 [EAR] Umbral de voz: {self.recognizer.energy_threshold:.0f}")
@@ -273,23 +278,44 @@ class Ear:
         except Exception as e:
             print(f"⚠️ [EAR] Error inicializando reconocedor Vosk: {e}")
             return None
-        print("✅ [EAR] Wake word activo (Vosk)")
+        print("✅ [EAR] Wake word activo (Vosk modo Alexa one-shot)")
+        state = {"last_partial": "", "partial_changed_at": 0.0}
 
         def detect(frame):
+            now = time.time()
             if rec.AcceptWaveform(frame.tobytes()):
                 text = json.loads(rec.Result()).get("text", "")
+                state["last_partial"] = ""
+                state["partial_changed_at"] = 0.0
                 if self._contains_wake_word(text):
                     cmd = self._extract_command_after_wake(text)
                     if cmd:
                         self._pending_inline_cmd = cmd
                     return True, text
-            else:
-                text = json.loads(rec.PartialResult()).get("partial", "")
-                if self._contains_wake_word(text):
-                    return True, text
-            return False, text
+                return False, text
+
+            partial = json.loads(rec.PartialResult()).get("partial", "")
+            if partial != state["last_partial"]:
+                state["last_partial"] = partial
+                state["partial_changed_at"] = now
+
+            if partial and self._contains_wake_word(partial):
+                cmd = self._extract_command_after_wake(partial)
+                idle_sec = now - state["partial_changed_at"]
+                # Si ya dijo la orden seguida de 'Hey MIA' y pausó >= 0.85s -> disparar directo sin "¿Sí?"
+                if cmd and idle_sec >= 0.85:
+                    self._pending_inline_cmd = cmd
+                    state["last_partial"] = ""
+                    return True, partial
+                # Si solo dijo 'Hey MIA' sin orden y pausó >= 1.5s -> pasar a modo escucha normal
+                if not cmd and idle_sec >= 1.5:
+                    state["last_partial"] = ""
+                    return True, partial
+            return False, partial
 
         def reset():
+            state["last_partial"] = ""
+            state["partial_changed_at"] = 0.0
             rec.Reset()
 
         return detect, reset
@@ -350,9 +376,12 @@ class Ear:
         try:
             return self.recognizer.recognize_google(audio, language=STT_LANGUAGE).strip()
         except sr.UnknownValueError:
+            offline_text = self._transcribe_vosk_offline(audio)
+            if offline_text:
+                return offline_text
             return None
-        except sr.RequestError as e:
-            print(f"⚠️ [EAR] Google STT sin conexión ({e}). Usando respaldo Vosk offline...")
+        except Exception as e:
+            print(f"⚠️ [EAR] Google STT no disponible ({e}). Usando respaldo Vosk offline...")
             offline_text = self._transcribe_vosk_offline(audio)
             if offline_text:
                 return offline_text
@@ -401,7 +430,7 @@ class Ear:
         t0 = time.time()
         while self._is_muted() and time.time() - t0 < 3:
             time.sleep(0.05)
-        time.sleep(0.4)
+        time.sleep(1.1)
 
         print("🟢 [EAR] Escuchando comando...")
         self.is_activated = True
@@ -409,7 +438,10 @@ class Ear:
         self.is_activated = False
 
         text = self._transcribe(audio) if audio else None
-        if text:
+        normalized = (text or "").strip().lower().rstrip(".!?")
+        if normalized in ("sí", "si"):
+            print("🔇 [EAR] Eco residual descartado ('sí').")
+        elif text:
             print(f"👤 [EAR] Comando: {text}")
             self.audio_queue.put(text)
         else:
@@ -454,18 +486,34 @@ class Ear:
         print(f"🎤 [EAR] Escuchando en vivo 'Hey MIA' ({self.engine}, {rate} Hz)")
         last_wake, was_muted = 0.0, False
 
+        def close_stream():
+            nonlocal stream
+            if stream is not None:
+                try:
+                    stream.close()
+                except Exception:
+                    pass
+                stream = None
+
         def reopen():
             nonlocal stream, rate, frames
+            close_stream()
             stream, rate, frames = self._open_stream(pa)
             self._reset_detector()
+
+        def run_wake_safely():
+            close_stream()
+            try:
+                self._wake_triggered()
+            except Exception as e:
+                print(f"⚠️ [EAR] Error atendiendo comando de voz: {e}")
+            reopen()
 
         try:
             while self.is_listening:
                 if self._button_pressed_event.is_set():
                     self._button_pressed_event.clear()
-                    stream.close()
-                    self._wake_triggered()
-                    reopen()
+                    run_wake_safely()
                     continue
 
                 data = stream.read(frames, exception_on_overflow=False)
@@ -490,14 +538,9 @@ class Ear:
                         self.audio_queue.put(inline_cmd)
                         self._reset_detector()
                     else:
-                        stream.close()
-                        self._wake_triggered()
-                        reopen()
+                        run_wake_safely()
         finally:
-            try:
-                stream.close()
-            except Exception:
-                pass
+            close_stream()
             pa.terminate()
 
     def _stt_loop(self):

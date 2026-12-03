@@ -1,46 +1,43 @@
-import RPi.GPIO as GPIO
+"""Prueba manual aislada del motor DC L298N usando el mapa real de config.py.
+Solo se ejecuta de forma explícita (python test_motor.py); importar este archivo NO toca GPIO.
+"""
+
 import time
+from config import GPIO_MOTOR_IN1, GPIO_MOTOR_IN2
 
-# Usa numeración BCM (¡NO los números físicos del conector!)
-# GPIO 17 = Pin Físico 11
-# GPIO 27 = Pin Físico 13
-# GPIO 22 = Pin Físico 15
 
-IN1 = 17
-IN2 = 27
-ENA = 22
+def run_motor_test():
+    from gpiozero import OutputDevice
 
-print("Iniciando prueba del motor DC con L298N...")
-print(f"Verifica tus conexiones físicas:")
-print(f" - IN1 conectado a GPIO {IN1} (Pin Físico 11)")
-print(f" - IN2 conectado a GPIO {IN2} (Pin Físico 13)")
-print(f" - ENA conectado a GPIO {ENA} (Pin Físico 15)")
-print(f" - Tierra (GND) del L298N conectada a un pin GND de la Raspberry Pi")
+    print("Iniciando prueba manual del motor DC con L298N...")
+    print(f" - IN1: GPIO {GPIO_MOTOR_IN1}")
+    print(f" - IN2: GPIO {GPIO_MOTOR_IN2}")
+    print(" - ENA: jumper físico 5V en L298N")
 
-GPIO.setmode(GPIO.BCM)
-GPIO.setwarnings(False)
+    in1 = OutputDevice(GPIO_MOTOR_IN1, initial_value=False)
+    in2 = OutputDevice(GPIO_MOTOR_IN2, initial_value=False)
+    try:
+        print("\nGirando ADELANTE por 1.5 segundos...")
+        in1.off()
+        in2.on()
+        time.sleep(1.5)
 
-GPIO.setup(IN1, GPIO.OUT)
-GPIO.setup(IN2, GPIO.OUT)
-GPIO.setup(ENA, GPIO.OUT)
+        print("Deteniendo...")
+        in1.off()
+        in2.off()
+        time.sleep(1.0)
 
-print("\nGirando ADELANTE por 2 segundos...")
-GPIO.output(IN1, GPIO.HIGH)
-GPIO.output(IN2, GPIO.LOW)
-GPIO.output(ENA, GPIO.HIGH)
-time.sleep(2)
+        print("Girando ATRÁS por 1.5 segundos...")
+        in1.on()
+        in2.off()
+        time.sleep(1.5)
+    finally:
+        in1.off()
+        in2.off()
+        in1.close()
+        in2.close()
+        print("Prueba finalizada. Pines liberados.")
 
-print("Deteniendo...")
-GPIO.output(IN1, GPIO.LOW)
-GPIO.output(IN2, GPIO.LOW)
-GPIO.output(ENA, GPIO.LOW)
-time.sleep(1)
 
-print("Girando ATRÁS por 2 segundos...")
-GPIO.output(IN1, GPIO.LOW)
-GPIO.output(IN2, GPIO.HIGH)
-GPIO.output(ENA, GPIO.HIGH)
-time.sleep(2)
-
-print("Prueba finalizada. Limpiando pines...")
-GPIO.cleanup()
+if __name__ == "__main__":
+    run_motor_test()

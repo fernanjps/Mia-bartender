@@ -1,0 +1,444 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>MIA Admin | Calibración de Carro y Bombas</title>
+    <link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@500;700;900&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --bg-deep: #05070e;
+            --bg-card: #0c1324;
+            --cyan: #00f0ff;
+            --green: #00ff88;
+            --amber: #ffcf00;
+            --red: #ff3366;
+            --text: #f1f5f9;
+            --dim: #94a3b8;
+            --border: rgba(0, 240, 255, 0.24);
+        }
+        * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+        body {
+            background: radial-gradient(circle at top right, rgba(0, 240, 255, 0.08), transparent 45%), var(--bg-deep);
+            color: var(--text);
+            font-family: 'Inter', sans-serif;
+            min-height: 100vh;
+            padding-bottom: 40px;
+        }
+        .topbar {
+            position: sticky; top: 0; z-index: 100;
+            background: rgba(12, 19, 36, 0.94);
+            backdrop-filter: blur(10px);
+            border-bottom: 1px solid var(--border);
+            padding: 12px 16px;
+            display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap;
+        }
+        .brand {
+            display: flex; align-items: center; gap: 10px;
+        }
+        .brand h1 {
+            font-family: 'Orbitron', sans-serif; font-size: 1.05rem; color: var(--cyan); letter-spacing: 1px;
+        }
+        .badge {
+            font-size: 0.72rem; padding: 3px 8px; border-radius: 999px;
+            border: 1px solid var(--border); color: var(--cyan); background: rgba(0, 240, 255, 0.1);
+        }
+        .top-actions { display: flex; gap: 8px; align-items: center; }
+        .btn-link, .btn-emerg {
+            border-radius: 8px; padding: 8px 12px; font-size: 0.82rem; font-weight: 600;
+            cursor: pointer; text-decoration: none; display: inline-flex; align-items: center; gap: 6px;
+        }
+        .btn-link {
+            border: 1px solid var(--border); color: var(--cyan); background: rgba(0, 240, 255, 0.06);
+        }
+        .btn-emerg {
+            border: 1px solid var(--red); color: #fff; background: rgba(255, 51, 102, 0.22);
+            font-family: 'Orbitron', sans-serif;
+        }
+        .btn-emerg:active { background: var(--red); }
+
+        .container { max-width: 920px; margin: 0 auto; padding: 16px; display: grid; gap: 16px; }
+        .card {
+            background: var(--bg-card); border: 1px solid var(--border);
+            border-radius: 14px; padding: 16px;
+        }
+        .card h2 {
+            font-family: 'Orbitron', sans-serif; font-size: 0.95rem; color: var(--cyan);
+            margin-bottom: 6px; display: flex; align-items: center; gap: 8px;
+        }
+        .card p.desc { font-size: 0.82rem; color: var(--dim); margin-bottom: 14px; line-height: 1.4; }
+        .grid-2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 12px; }
+        .field { display: flex; flex-direction: column; gap: 6px; }
+        .field label { font-size: 0.82rem; color: #cbd5e1; font-weight: 500; }
+        .field input {
+            width: 100%; background: #070b15; border: 1px solid rgba(148, 163, 184, 0.3);
+            color: #fff; padding: 10px 12px; border-radius: 9px; font-size: 1rem; outline: none;
+        }
+        .field input:focus { border-color: var(--cyan); box-shadow: 0 0 0 2px rgba(0, 240, 255, 0.16); }
+
+        .pump-tests { display: grid; grid-template-columns: repeat(auto-fit, minmax(155px, 1fr)); gap: 10px; margin-top: 14px; }
+        .btn-test {
+            background: rgba(0, 255, 136, 0.1); border: 1px solid rgba(0, 255, 136, 0.4);
+            color: var(--green); border-radius: 10px; padding: 11px 10px; font-size: 0.86rem;
+            font-weight: 600; cursor: pointer;
+        }
+        .btn-test:active { transform: scale(0.97); }
+        .btn-test:disabled { opacity: 0.45; cursor: not-allowed; }
+
+        .save-bar {
+            display: flex; flex-wrap: wrap; gap: 12px; align-items: center; justify-content: space-between;
+        }
+        .btn-save {
+            flex: 1; min-width: 240px; padding: 14px 18px; border: none; border-radius: 12px;
+            background: linear-gradient(135deg, #00f0ff, #0088ff); color: #02101a;
+            font-family: 'Orbitron', sans-serif; font-size: 0.95rem; font-weight: 700; cursor: pointer;
+        }
+        .btn-save:active { transform: scale(0.98); }
+        #status-banner {
+            font-size: 0.85rem; padding: 10px 14px; border-radius: 10px; display: none;
+        }
+        #status-banner.ok { display: block; background: rgba(0, 255, 136, 0.12); border: 1px solid var(--green); color: var(--green); }
+        #status-banner.err { display: block; background: rgba(255, 51, 102, 0.14); border: 1px solid var(--red); color: #ff809f; }
+
+        /* PIN Lock Screen */
+        #pin-overlay {
+            position: fixed; inset: 0; z-index: 999; background: rgba(5, 7, 14, 0.96);
+            backdrop-filter: blur(8px); display: flex; align-items: center; justify-content: center; padding: 20px;
+        }
+        .pin-box {
+            width: 100%; max-width: 360px; background: var(--bg-card); border: 1px solid var(--border);
+            border-radius: 16px; padding: 24px; text-align: center; display: grid; gap: 14px;
+        }
+        .pin-box h2 { font-family: 'Orbitron', sans-serif; color: var(--cyan); font-size: 1.05rem; }
+        .pin-box p { font-size: 0.85rem; color: var(--dim); }
+        .pin-box input {
+            text-align: center; font-size: 1.3rem; letter-spacing: 6px; padding: 12px;
+            background: #070b15; border: 1px solid var(--border); color: #fff; border-radius: 10px; outline: none;
+        }
+        .pin-box button {
+            padding: 12px; border: none; border-radius: 10px; background: var(--cyan); color: #04121f;
+            font-weight: 700; font-size: 0.95rem; cursor: pointer;
+        }
+        #pin-error { color: #ff6b8b; font-size: 0.82rem; min-height: 1.1em; }
+    </style>
+</head>
+<body>
+    <div id="pin-overlay">
+        <form class="pin-box" id="pin-form">
+            <h2>🔒 Acceso Admin MIA</h2>
+            <p>Ingresa el PIN de operador para calibrar el carro y las bombas.</p>
+            <input id="pin-input" type="password" inputmode="numeric" maxlength="8" placeholder="PIN" autofocus required>
+            <button type="submit">Entrar al Panel</button>
+            <div id="pin-error"></div>
+            <a href="/" class="btn-link" style="justify-content:center;">← Volver al Kiosko</a>
+        </form>
+    </div>
+
+    <header class="topbar">
+        <div class="brand">
+            <h1>⚙️ MIA ADMIN</h1>
+            <span class="badge" id="robot-state-badge">Cargando...</span>
+        </div>
+        <div class="top-actions">
+            <a href="/" class="btn-link">← Kiosko</a>
+            <button type="button" class="btn-emerg" id="btn-emergency">🛑 PARADA</button>
+        </div>
+    </header>
+
+    <main class="container">
+        <div id="status-banner"></div>
+
+        <section class="card">
+            <h2>🚃 1. Tramos del Carro entre Bombas (s)</h2>
+            <p class="desc">Tiempo neto que avanza el riel de una estación a la siguiente bajo peso. Si bomba 2 queda corta tras bomba 1, sube <b>Tramo 1 → 2</b>.</p>
+            <div class="grid-2">
+                <div class="field">
+                    <label for="tramo-12">Tramo 1 → 2 (s)</label>
+                    <input type="number" id="tramo-12" step="0.01" min="0.1" max="10">
+                </div>
+                <div class="field">
+                    <label for="tramo-23">Tramo 2 → 3 (s)</label>
+                    <input type="number" id="tramo-23" step="0.01" min="0.1" max="10">
+                </div>
+                <div class="field">
+                    <label for="tramo-34">Tramo 3 → 4 (s)</label>
+                    <input type="number" id="tramo-34" step="0.01" min="0.1" max="10">
+                </div>
+            </div>
+        </section>
+
+        <section class="card">
+            <h2>📍 2. Tiempos desde Origen 0 cm (s)</h2>
+            <p class="desc">Usados cuando el carro sale desde 0 cm directo a una bomba y para calcular el retorno a casa.</p>
+            <div class="grid-2">
+                <div class="field">
+                    <label for="pump-t-1">0 → Bomba 1 (s)</label>
+                    <input type="number" id="pump-t-1" step="0.01" min="0.1" max="10">
+                </div>
+                <div class="field">
+                    <label for="pump-t-2">0 → Bomba 2 (s)</label>
+                    <input type="number" id="pump-t-2" step="0.01" min="0.1" max="10">
+                </div>
+                <div class="field">
+                    <label for="pump-t-3">0 → Bomba 3 (s)</label>
+                    <input type="number" id="pump-t-3" step="0.01" min="0.1" max="10">
+                </div>
+                <div class="field">
+                    <label for="pump-t-4">0 → Bomba 4 (s)</label>
+                    <input type="number" id="pump-t-4" step="0.01" min="0.1" max="10">
+                </div>
+            </div>
+        </section>
+
+        <section class="card">
+            <h2>⚡ 3. Fuerza de Arranque, Retroceso y Peso del Vaso</h2>
+            <p class="desc">Compensación de inercia por parada, factor al regresar a 0 cm y compensación extra según el líquido acumulado en el vaso (ej. 0.12 = +12% por cada 100 mL).</p>
+            <div class="grid-2">
+                <div class="field">
+                    <label for="motor-arranque">Arranque por parada (s)</label>
+                    <input type="number" id="motor-arranque" step="0.01" min="0" max="0.5">
+                </div>
+                <div class="field">
+                    <label for="motor-retroceso">Factor de retroceso (0.5 - 1.5)</label>
+                    <input type="number" id="motor-retroceso" step="0.01" min="0.5" max="1.5">
+                </div>
+                <div class="field">
+                    <label for="motor-peso">Compensación por peso (+%/100mL)</label>
+                    <input type="number" id="motor-peso" step="0.01" min="0" max="0.4">
+                </div>
+            </div>
+        </section>
+
+        <section class="card">
+            <h2>💧 4. Bombas (Caudal, Tiempo de Salida y Pruebas)</h2>
+            <p class="desc">Ajusta el caudal global (mL/s) y el cebado (s) para las recetas oficiales en oz/mL, o fija un tiempo exacto por bomba (<b>0 = automático por receta</b>).</p>
+            <div class="grid-2">
+                <div class="field">
+                    <label for="pump-ml-seg">Caudal global (mL/s)</label>
+                    <input type="number" id="pump-ml-seg" step="0.5" min="0.5" max="50">
+                </div>
+                <div class="field">
+                    <label for="pump-cebado">Cebado extra por paso (s)</label>
+                    <input type="number" id="pump-cebado" step="0.05" min="0" max="5">
+                </div>
+            </div>
+            <div class="grid-2" style="margin-top: 12px;">
+                <div class="field">
+                    <label for="override-1">Salida fija Bomba 1 — Toronja (s, 0=auto)</label>
+                    <input type="number" id="override-1" step="0.1" min="0" max="15">
+                </div>
+                <div class="field">
+                    <label for="override-2">Salida fija Bomba 2 — Limón (s, 0=auto)</label>
+                    <input type="number" id="override-2" step="0.1" min="0" max="15">
+                </div>
+                <div class="field">
+                    <label for="override-3">Salida fija Bomba 3 — Tequila (s, 0=auto)</label>
+                    <input type="number" id="override-3" step="0.1" min="0" max="15">
+                </div>
+                <div class="field">
+                    <label for="override-4">Salida fija Bomba 4 — Licor naranja (s, 0=auto)</label>
+                    <input type="number" id="override-4" step="0.1" min="0" max="15">
+                </div>
+            </div>
+            <div class="pump-tests">
+                <button type="button" class="btn-test" data-pump="pump_1">💧 Probar Bomba 1 (2s)</button>
+                <button type="button" class="btn-test" data-pump="pump_2">💧 Probar Bomba 2 (2s)</button>
+                <button type="button" class="btn-test" data-pump="pump_3">💧 Probar Bomba 3 (2s)</button>
+                <button type="button" class="btn-test" data-pump="pump_4">💧 Probar Bomba 4 (2s)</button>
+            </div>
+        </section>
+
+        <div class="save-bar">
+            <button type="button" class="btn-save" id="btn-save">💾 Guardar y Aplicar en Robot</button>
+            <button type="button" class="btn-link" id="btn-reset-defaults" style="padding: 14px 16px; border-radius: 12px;">♻️ Restablecer Predeterminado</button>
+        </div>
+    </main>
+
+    <script>
+        let sessionPin = sessionStorage.getItem('mia_admin_pin') || '';
+        const banner = document.getElementById('status-banner');
+        const badge = document.getElementById('robot-state-badge');
+
+        function showBanner(msg, ok = true) {
+            banner.textContent = msg;
+            banner.className = ok ? 'ok' : 'err';
+        }
+
+        function fillForm(cal) {
+            const tr = cal.motor_tramos_seg || {};
+            const pt = cal.bombas_tiempo_motor_seg || {};
+            const ov = cal.bombas_segundos_override || {};
+            document.getElementById('tramo-12').value = tr['1_2'] ?? 0.8;
+            document.getElementById('tramo-23').value = tr['2_3'] ?? 1.0;
+            document.getElementById('tramo-34').value = tr['3_4'] ?? 0.7;
+            document.getElementById('pump-t-1').value = pt['pump_1'] ?? 1.25;
+            document.getElementById('pump-t-2').value = pt['pump_2'] ?? 1.8;
+            document.getElementById('pump-t-3').value = pt['pump_3'] ?? 3.05;
+            document.getElementById('pump-t-4').value = pt['pump_4'] ?? 3.75;
+            document.getElementById('motor-arranque').value = cal.motor_arranque_seg ?? 0.08;
+            document.getElementById('motor-retroceso').value = cal.motor_factor_retroceso ?? 0.88;
+            document.getElementById('motor-peso').value = cal.motor_compensacion_peso_100ml ?? 0.0;
+            document.getElementById('pump-ml-seg').value = cal.bombas_ml_por_segundo ?? 40.0;
+            document.getElementById('pump-cebado').value = cal.bomba_segundos_cebado ?? 0.1;
+            document.getElementById('override-1').value = ov['pump_1'] ?? 0.0;
+            document.getElementById('override-2').value = ov['pump_2'] ?? 0.0;
+            document.getElementById('override-3').value = ov['pump_3'] ?? 0.0;
+            document.getElementById('override-4').value = ov['pump_4'] ?? 0.0;
+        }
+
+        async function loadCalibration() {
+            try {
+                const res = await fetch('/api/admin/calibration');
+                const data = await res.json();
+                if (!res.ok || data.status === 'error') {
+                    badge.textContent = 'Offline';
+                    showBanner(data.message || 'MIA fuera de línea', false);
+                    return;
+                }
+                badge.textContent = data.is_busy ? 'Sirviendo...' : 'Disponible';
+                fillForm(data.calibration || data);
+            } catch (e) {
+                badge.textContent = 'Sin conexión';
+                showBanner('Error consultando la Raspberry Pi', false);
+            }
+        }
+
+        document.getElementById('pin-form').addEventListener('submit', async (e) => {
+            e.preventDefault();
+            const pin = document.getElementById('pin-input').value.trim();
+            try {
+                const res = await fetch('/api/admin/verify_pin', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ pin })
+                });
+                if (!res.ok) {
+                    document.getElementById('pin-error').textContent = 'PIN incorrecto';
+                    return;
+                }
+                sessionPin = pin;
+                sessionStorage.setItem('mia_admin_pin', pin);
+                document.getElementById('pin-overlay').style.display = 'none';
+                loadCalibration();
+            } catch (err) {
+                document.getElementById('pin-error').textContent = 'Error conectando con la Pi';
+            }
+        });
+
+        if (sessionPin) {
+            fetch('/api/admin/verify_pin', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ pin: sessionPin })
+            }).then(r => {
+                if (r.ok) {
+                    document.getElementById('pin-overlay').style.display = 'none';
+                    loadCalibration();
+                } else {
+                    sessionStorage.removeItem('mia_admin_pin');
+                    sessionPin = '';
+                }
+            }).catch(() => {});
+        }
+
+        document.getElementById('btn-save').addEventListener('click', async () => {
+            const payload = {
+                pin: sessionPin,
+                motor_tramos_seg: {
+                    '1_2': parseFloat(document.getElementById('tramo-12').value),
+                    '2_3': parseFloat(document.getElementById('tramo-23').value),
+                    '3_4': parseFloat(document.getElementById('tramo-34').value),
+                },
+                bombas_tiempo_motor_seg: {
+                    'pump_1': parseFloat(document.getElementById('pump-t-1').value),
+                    'pump_2': parseFloat(document.getElementById('pump-t-2').value),
+                    'pump_3': parseFloat(document.getElementById('pump-t-3').value),
+                    'pump_4': parseFloat(document.getElementById('pump-t-4').value),
+                },
+                bombas_segundos_override: {
+                    'pump_1': parseFloat(document.getElementById('override-1').value),
+                    'pump_2': parseFloat(document.getElementById('override-2').value),
+                    'pump_3': parseFloat(document.getElementById('override-3').value),
+                    'pump_4': parseFloat(document.getElementById('override-4').value),
+                },
+                motor_arranque_seg: parseFloat(document.getElementById('motor-arranque').value),
+                motor_factor_retroceso: parseFloat(document.getElementById('motor-retroceso').value),
+                motor_compensacion_peso_100ml: parseFloat(document.getElementById('motor-peso').value),
+                bombas_ml_por_segundo: parseFloat(document.getElementById('pump-ml-seg').value),
+                bomba_segundos_cebado: parseFloat(document.getElementById('pump-cebado').value),
+            };
+            try {
+                const res = await fetch('/api/admin/calibration', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(payload)
+                });
+                const data = await res.json();
+                if (!res.ok) {
+                    showBanner(data.message || 'No se pudo guardar', false);
+                    return;
+                }
+                if (data.calibration) fillForm(data.calibration);
+                showBanner('✅ Calibración aplicada en vivo y guardada en config.py (sin reiniciar).', true);
+            } catch (err) {
+                showBanner('Error de red guardando calibración', false);
+            }
+        });
+
+        document.querySelectorAll('.btn-test').forEach(btn => {
+            btn.addEventListener('click', async () => {
+                const pump = btn.getAttribute('data-pump');
+                try {
+                    const res = await fetch('/api/admin/test_pump', {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({ pin: sessionPin, pump, duration: 2.0 })
+                    });
+                    const data = await res.json();
+                    if (!res.ok) {
+                        showBanner(data.message || 'No se pudo probar bomba', false);
+                        return;
+                    }
+                    showBanner(`💧 Probando ${pump} durante 2.0 s...`, true);
+                } catch (err) {
+                    showBanner('Error enviando prueba de bomba', false);
+                }
+            });
+        });
+
+        document.getElementById('btn-emergency').addEventListener('click', async () => {
+            try {
+                const res = await fetch('/api/admin/emergency_stop', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ pin: sessionPin })
+                });
+                const data = await res.json();
+                showBanner(res.ok ? '🛑 Parada de emergencia activada.' : (data.message || 'Error'), res.ok);
+            } catch (err) {
+                showBanner('Error enviando parada de emergencia', false);
+            }
+        });
+
+        document.getElementById('btn-reset-defaults').addEventListener('click', async () => {
+            if (!confirm('¿Restablecer todos los tiempos del carro y bombas a los valores predeterminados?')) return;
+            try {
+                const res = await fetch('/api/admin/reset_calibration', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ pin: sessionPin })
+                });
+                const data = await res.json();
+                if (!res.ok) {
+                    showBanner(data.message || 'No se pudo restablecer', false);
+                    return;
+                }
+                if (data.calibration) fillForm(data.calibration);
+                showBanner('♻️ Calibración restablecida a valores predeterminados y guardada en config.py.', true);
+            } catch (err) {
+                showBanner('Error restableciendo calibración', false);
+            }
+        });
+    </script>
+</body>
+</html>
