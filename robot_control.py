@@ -29,7 +29,7 @@ try:
 except ImportError:
     MOTOR_TOPE_EXTRA_SEG = 0.25
     MOTOR_DESPEGUE_TOPE_SEG = 0.10
-    MOTOR_PRE_PEDIDO_TOPE_SEG = 0.25
+    MOTOR_PRE_PEDIDO_TOPE_SEG = 2.20
 
 # Intentar importar gpiozero (Bookworm / Raspberry Pi 5)
 try:
@@ -69,6 +69,7 @@ class RobotControl:
         self.cup_present = True    # Actualizado por ESP32 / Arduino (/api/iot/telemetry)
         self.last_sensor_distance_cm = None
         self._emergency_abort = False
+        self.dry_run_mode = False
         self._lock = threading.Lock()
         self._inv_lock = threading.Lock()
         self.hardware_active = False
@@ -136,7 +137,7 @@ class RobotControl:
         print("🛑 [ROBOT] ¡PARADA DE EMERGENCIA ACTIVADA! Motor y bombas detenidos.")
 
     def _interruptible_sleep(self, duration):
-        """Duerme usando reloj monotónico en intervalos de 50ms para evitar saltos NTP y permitir corte de emergencia."""
+        """Duerme usando reloj monotónico en intervalos de 5ms para máxima precisión en riel rápido."""
         end_time = time.monotonic() + max(0.0, duration)
         while True:
             remaining = end_time - time.monotonic()
@@ -144,7 +145,7 @@ class RobotControl:
                 break
             if self._emergency_abort:
                 return False
-            time.sleep(min(0.05, remaining))
+            time.sleep(min(0.005, remaining))
         return not self._emergency_abort
 
     def deduct_inventory_ml(self, steps):
@@ -234,6 +235,33 @@ class RobotControl:
         self._homed_at_launch = True
         self._needs_homing = False
         print(f"🏠 [ROBOT-TOPE] Carro listo en arranque 0.00s (tras tope + {dur_despegue:.2f}s).")
+        return True
+
+    def mover_izquierda_manual(self, seg):
+        """Mueve manualmente el carro hacia la izquierda (hacia el tope 0) incluso si el contador marca 0.00s."""
+        dur = max(0.05, min(abs(float(seg)), 4.0))
+        print(f"⬅️ [ROBOT-MANUAL] Retroceso manual a la izquierda ({dur:.2f}s)...")
+        if self.hardware_active and self._in1 and self._in2:
+            try:
+                self._in1.on()
+                self._in2.off()
+                if self._ena is not None:
+                    self._ena.value = MOTOR_VELOCIDAD
+                ok = self._interruptible_sleep(dur)
+                self.detener_motor()
+                if not ok:
+                    return False
+            except Exception as e:
+                print(f"❌ [ROBOT-MANUAL] Error en retroceso manual: {e}")
+                self.detener_motor()
+                return False
+        else:
+            self._interruptible_sleep(min(dur, 0.3))
+        self.current_time_sec = round(max(0.0, self.current_time_sec - dur), 2)
+        if self.current_time_sec <= 0.0:
+            self.current_position = 0
+        self.current_station = None
+        self._homed_at_launch = False
         return True
 
     def _resolve_station_id(self, target_cm, target_sec=None):
@@ -395,10 +423,26 @@ class RobotControl:
         print(f"⚙️ [ROBOT-MOTOR] Carro en posición {self.current_position}cm ({self.current_time_sec:.2f}s | real={t_real:.2f}s).")
         return True
 
+    def set_dry_run_mode(self, enabled: bool) -> bool:
+        """Activa o desactiva el modo prueba sin bombas (el carro y la IA operan normal, relés siempre apagados)."""
+        with self._lock:
+            self.dry_run_mode = bool(enabled)
+        if self.dry_run_mode:
+            for pump_key, pump in self.pumps.items():
+                try:
+                    pump.off()
+                except Exception as e:
+                    print(f"⚠️ [ROBOT-PRUEBA] Error apagando {pump_key}: {e}")
+        print(f"🧪 [ROBOT-PRUEBA] Modo prueba SIN BOMBAS {'ACTIVADO' if self.dry_run_mode else 'DESACTIVADO'}.")
+        return self.dry_run_mode
+
     def activar_bomba(self, pump_key, amount_ml):
         """Enciende la bomba indicada por tiempo override o proporcional a mL + cebado. Retorna bool."""
         if self._emergency_abort:
             return False
+        if getattr(self, "dry_run_mode", False):
+            print(f"🧪 [ROBOT-PRUEBA] Modo prueba SIN BOMBAS activo: omitiendo {pump_key} ({amount_ml}mL).")
+            return self._interruptible_sleep(0.8)
         overrides = getattr(self, "bombas_segundos_override", BOMBAS_SEGUNDOS_OVERRIDE) or {}
         override = float(overrides.get(pump_key, 0.0) or 0.0)
         safe_ml = max(0.0, min(float(amount_ml or 0.0), 300.0))
@@ -484,6 +528,34 @@ class RobotControl:
             return False
         except Exception as e:
             print(f"❌ [ROBOT-TEST] Error probando '{pump_key}': {e}")
+            return False
+        finally:
+            self.detener_motor()
+            with self._lock:
+                self.is_busy = False
+
+    def move_to_station_dry(self, station: int) -> bool:
+        """Mueve SOLO el carro a la estación 0 (tope + 0.10s) o 1..4 sin activar bombas."""
+        with self._lock:
+            if self.is_busy:
+                return False
+            self.is_busy = True
+            self._emergency_abort = False
+        try:
+            if station == 0:
+                return self.homing_tope_y_despegue()
+            if station in (1, 2, 3, 4):
+                if self.current_position == 0 and not self._homed_at_launch:
+                    if not self.homing_tope_y_despegue():
+                        return False
+                key = f"pump_{station}"
+                cm = BOMBAS_CONFIG.get(key, {}).get("cm", 0)
+                t_sec = float(self.bombas_tiempo_motor_seg.get(key, 0.0) or 0.0)
+                return self.mover_motor(cm, target_sec=t_sec if t_sec > 0 else None)
+            return False
+        except Exception as e:
+            print(f"❌ [ROBOT-RAIL] Error moviendo a estación {station}: {e}")
+            self.detener_motor()
             return False
         finally:
             self.detener_motor()

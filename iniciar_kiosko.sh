@@ -22,7 +22,10 @@ for _ in $(seq 1 60); do
     sleep 0.5
 done
 
-# Lanzar Chromium en pantalla completa (modo kiosko, sin pedir clave del llavero)
-if ! pgrep -f 'chromium.*--kiosk' >/dev/null 2>&1; then
-    nohup chromium --kiosk --password-store=basic --no-first-run --disable-session-crashed-bubble --disable-features=TranslateUI --check-for-update-interval=31536000 --noerrdialogs --disable-infobars --autoplay-policy=no-user-gesture-required http://localhost:5000 >> "$APP_DIR/mia_kiosk.log" 2>&1 &
+# Evitar apagado de pantalla en X11
+xset s off -dpms s noblank >/dev/null 2>&1 || true
+
+# Lanzar Chromium en pantalla completa (permite salir con ESC/F11 sin bloquear la ventana)
+if ! pgrep -f 'chromium.*localhost:5000' >/dev/null 2>&1; then
+    nohup chromium --start-fullscreen --app=http://localhost:5000 --password-store=basic --no-first-run --disable-session-crashed-bubble --disable-features=TranslateUI --check-for-update-interval=31536000 --noerrdialogs --disable-infobars --autoplay-policy=no-user-gesture-required >> "$APP_DIR/mia_kiosk.log" 2>&1 &
 fi

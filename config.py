@@ -82,7 +82,7 @@ GPIO_MOTOR_IN2 = 20
 GPIO_MOTOR_ENA = 0    # Jumper físico de ENA puesto en el L298N -> 100% potencia fija (deja libre GPIO 21)
 MOTOR_VELOCIDAD = 1.0 # 0.0 a 1.0 (solo usado si GPIO_MOTOR_ENA > 0)
 SEGUNDOS_POR_CM = 0.068 # Referencia de respaldo si no hay tiempo en BOMBAS_TIEMPO_MOTOR_SEG
-RIEL_LONGITUD_CM = 72   # Recorrido físico ~70-75 cm (dos rieles de impresora unidos)
+RIEL_LONGITUD_CM = 70   # Recorrido físico ~70.2 cm (4.25x S21 Ultra = ~70 cm)
 # --- Compensadores anteriores desactivados (ahora el carro opera en segundos puros desde tope 0 + 0.10s) ---
 # MOTOR_ARRANQUE_SEG = 0.09
 # MOTOR_FACTOR_RETROCESO = 0.88
@@ -92,24 +92,24 @@ MOTOR_FACTOR_RETROCESO = 1.0           # Desactivado: retorno 1:1 para llegar si
 MOTOR_COMPENSACION_PESO_POR_100ML = 0.0 # Desactivado
 MOTOR_TOPE_EXTRA_SEG = 0.25            # Margen extra al volver a 0 para garantizar tope físico izquierdo
 MOTOR_DESPEGUE_TOPE_SEG = 0.10         # Avance fijo de 0.10s tras tocar el tope 0 (punto de arranque exacto)
-MOTOR_PRE_PEDIDO_TOPE_SEG = 0.25       # Toque corto al tope 0 antes del primer pedido si aún no se ha fijado origen
-CALIBRATION_REVISION = 2 # Contador monotónico de calibración para evitar sobrescrituras al reconectar
+MOTOR_PRE_PEDIDO_TOPE_SEG = 2.20       # Barrido completo al tope izquierdo 0 antes del primer pedido (recupera incluso desde Pico 4)
+CALIBRATION_REVISION = 3 # Contador monotónico de calibración para evitar sobrescrituras al reconectar
 MOTOR_HOMING_SEG = 0.0 # Desactivado sin final de carrera físico (evita trabar motor/fuente 12V contra el tope)
 MOTOR_HOMING_SIEMPRE = False # Activar solo si conectas interruptor final de carrera en GPIO_LIMIT_SWITCH
 
-# Tiempos exactos calibrados desde origen (0 cm): g1=1.25, g2(sin B1)=2.00, g3=3.05, g4=3.75 (recorrido máximo).
+# Tiempos calibrados desde origen (0.00s tras tope + 0.10s):
 BOMBAS_TIEMPO_MOTOR_SEG = {
-    "pump_1": 1.25,   # 0 -> Pico 1 con hielo (1.25s)
-    "pump_2": 2.0,    # 0 -> Pico 2 directo con solo hielo (Tequila Citrus #3, sin quedarse corto)
-    "pump_3": 3.05,   # 0 -> Pico 3
-    "pump_4": 3.75,   # 0 -> Pico 4 recorrido máximo
+    "pump_1": 0.55,   # 0 -> Pico 1
+    "pump_2": 0.92,   # 0 -> Pico 2
+    "pump_3": 1.45,   # 0 -> Pico 3
+    "pump_4": 1.9,    # 0 -> Pico 4
 }
 
-# Tramos exactos entre bombas (preservados de tu última calibración desde el celular).
+# Tramos entre bombas (sincronizados con g1..g4):
 MOTOR_TRAMOS_SEG = {
-    "1_2": 0.8,       # De Pico 1 a Pico 2
-    "2_3": 0.8,       # De Pico 2 a Pico 3
-    "3_4": 0.65,      # De Pico 3 a Pico 4
+    "1_2": 0.37,      # De Pico 1 a Pico 2 (0.92 - 0.55)
+    "2_3": 0.53,      # De Pico 2 a Pico 3 (1.45 - 0.92)
+    "3_4": 0.45,      # De Pico 3 a Pico 4 (1.90 - 1.45)
 }
 
 # Bombas Peristálticas (Módulo azul de 8 relés activos en bajo, K5..K8 de izquierda a derecha)

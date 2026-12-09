@@ -125,6 +125,132 @@
             flex-shrink: 0;
             transition: all 0.2s;
         }
+        #btn-dry-run {
+            width: 34px;
+            height: 34px;
+            border-radius: 9px;
+            border: 1px solid rgba(255, 170, 0, 0.35);
+            background: rgba(255, 170, 0, 0.07);
+            color: #9aa7b8;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            cursor: pointer;
+            flex-shrink: 0;
+            transition: all 0.2s;
+        }
+        #btn-dry-run.active {
+            border-color: #ffaa00;
+            background: rgba(255, 170, 0, 0.25);
+            color: #ffcc44;
+            box-shadow: 0 0 12px rgba(255, 170, 0, 0.45);
+        }
+        #btn-rail-test {
+            width: 34px;
+            height: 34px;
+            border-radius: 9px;
+            border: 1px solid rgba(178, 0, 255, 0.45);
+            background: rgba(178, 0, 255, 0.10);
+            color: #d580ff;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            cursor: pointer;
+            flex-shrink: 0;
+            transition: all 0.2s;
+        }
+        #btn-rail-test:hover,
+        #btn-rail-test:active {
+            background: rgba(178, 0, 255, 0.28);
+            color: #fff;
+            border-color: #d580ff;
+        }
+        #rail-test-modal {
+            position: fixed;
+            inset: 0;
+            background: rgba(3, 6, 14, 0.86);
+            backdrop-filter: blur(8px);
+            z-index: 9000;
+            display: none;
+            align-items: center;
+            justify-content: center;
+            padding: 18px;
+        }
+        .rail-modal-card {
+            width: 100%;
+            max-width: 380px;
+            background: #0a1020;
+            border: 1px solid rgba(0, 240, 255, 0.4);
+            border-radius: 16px;
+            padding: 18px;
+            box-shadow: 0 0 36px rgba(0, 240, 255, 0.2);
+            display: flex;
+            flex-direction: column;
+            gap: 12px;
+        }
+        .rail-modal-title {
+            font-family: 'Orbitron', sans-serif;
+            font-size: 0.92rem;
+            color: #00f0ff;
+            text-align: center;
+            letter-spacing: 1px;
+        }
+        .rail-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 10px;
+        }
+        .rail-pos-btn {
+            height: 62px;
+            border-radius: 12px;
+            border: 1px solid rgba(0, 240, 255, 0.35);
+            background: rgba(0, 240, 255, 0.10);
+            color: #fff;
+            font-family: 'Orbitron', sans-serif;
+            font-size: 1.05rem;
+            font-weight: 700;
+            cursor: pointer;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            gap: 2px;
+        }
+        .rail-pos-btn small {
+            font-size: 0.68rem;
+            color: #9de8ff;
+            font-weight: 400;
+        }
+        .rail-pos-btn:active {
+            background: rgba(0, 240, 255, 0.3);
+        }
+        .rail-home-btn {
+            height: 46px;
+            border-radius: 10px;
+            border: 1px solid rgba(0, 255, 136, 0.55);
+            background: rgba(0, 255, 136, 0.12);
+            color: #00ff88;
+            font-family: 'Orbitron', sans-serif;
+            font-size: 0.82rem;
+            font-weight: 700;
+            cursor: pointer;
+        }
+        .rail-close-btn {
+            height: 40px;
+            border-radius: 10px;
+            border: 1px solid rgba(255, 255, 255, 0.25);
+            background: rgba(255, 255, 255, 0.06);
+            color: #ccc;
+            font-family: 'Orbitron', sans-serif;
+            font-size: 0.78rem;
+            cursor: pointer;
+        }
+        #rail-modal-status {
+            min-height: 18px;
+            text-align: center;
+            font-size: 0.8rem;
+            color: #ffcc44;
+        }
 
         #btn-admin-icon:hover,
         #btn-admin-icon:active {
@@ -454,12 +580,42 @@
         <span>(Esto desbloquea el sistema de audio)</span>
     </div>
 
+    <div id="rail-test-modal" role="dialog" aria-modal="true" aria-label="Probar posición del carro">
+        <div class="rail-modal-card">
+            <div class="rail-modal-title">Probar Posición del Carro (Sin Bombas)</div>
+            <div class="rail-grid">
+                <button type="button" class="rail-pos-btn" data-station="1">1<small>Witi</small></button>
+                <button type="button" class="rail-pos-btn" data-station="2">2<small>Limón</small></button>
+                <button type="button" class="rail-pos-btn" data-station="3">3<small>Vodka</small></button>
+                <button type="button" class="rail-pos-btn" data-station="4">4<small>Naranja</small></button>
+            </div>
+            <button type="button" class="rail-home-btn" data-station="0">0 · HOME (Tope + 0.10s)</button>
+            <div id="rail-modal-status"></div>
+            <button type="button" class="rail-close-btn" id="btn-close-rail-modal">CERRAR</button>
+        </div>
+    </div>
+
     <div class="kiosk-layout">
         <!-- Columna izquierda: Estado, Menú táctil grande y Panel de control -->
         <aside class="sidebar-panel">
             <div class="header">
                 <div class="status-dot" id="status-dot"></div>
                 <div class="status-text" id="status-label">Conectando...</div>
+                <button type="button" id="btn-dry-run" title="Modo prueba (sin bombas): OFF" aria-label="Modo prueba sin bombas">
+                    <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+                        stroke-linecap="round" stroke-linejoin="round">
+                        <path d="M9 3h6" />
+                        <path d="M10 3v6l-4.5 8.5A2 2 0 0 0 7.2 20h9.6a2 2 0 0 0 1.7-2.5L14 9V3" />
+                        <path d="M7.5 14h9" />
+                    </svg>
+                </button>
+                <button type="button" id="btn-rail-test" title="Probar posiciones del carro (1-4)" aria-label="Probar posiciones del carro">
+                    <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+                        stroke-linecap="round" stroke-linejoin="round">
+                        <circle cx="12" cy="12" r="3" />
+                        <path d="M12 2v4M12 18v4M2 12h4M18 12h4" />
+                    </svg>
+                </button>
                 <a href="/admin" id="btn-admin-icon" title="Admin y calibración" aria-label="Admin y calibración">
                     <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
                         stroke-linecap="round" stroke-linejoin="round">
@@ -1230,6 +1386,12 @@
                             });
                         }
                     }
+                    isPreparingDrink = false;
+                    document.getElementById('drink-menu')?.classList.remove('busy');
+                    document.querySelectorAll('.menu-item').forEach(el => el.classList.remove('active'));
+                    stateText.textContent = 'DURMIENDO';
+                    stateText.style.color = '#444';
+                    subtitleText.textContent = '...';
                     if (testStatus) {
                         testStatus.textContent = 'Parada de emergencia activada';
                         setTimeout(() => { if (testStatus.textContent.startsWith('Parada')) testStatus.textContent = ''; }, 3000);
@@ -1240,10 +1402,95 @@
             });
         }
 
+        const btnDryRun = document.getElementById('btn-dry-run');
+        function renderDryRunBtn(enabled) {
+            if (!btnDryRun) return;
+            btnDryRun.classList.toggle('active', !!enabled);
+            btnDryRun.title = enabled
+                ? 'Modo prueba SIN BOMBAS: ACTIVO (toca para reactivar bombas)'
+                : 'Modo prueba SIN BOMBAS: OFF (toca para probar sin bombas)';
+        }
+        socket.on('dry_run_update', (data) => {
+            renderDryRunBtn(Boolean(data && data.enabled));
+        });
+        if (btnDryRun) {
+            fetch('/api/admin/dry_run', { cache: 'no-store' })
+                .then(r => r.ok ? r.json() : null)
+                .then(d => { if (d) renderDryRunBtn(d.enabled); })
+                .catch(() => {});
+            btnDryRun.addEventListener('click', async () => {
+                try {
+                    const res = await fetch('/api/admin/dry_run', {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({})
+                    });
+                    if (!res.ok) return;
+                    const data = await res.json();
+                    renderDryRunBtn(data.enabled);
+                    if (testStatus) {
+                        testStatus.textContent = data.enabled
+                            ? '🧪 MODO PRUEBA: bombas apagadas (carro + IA activos)'
+                            : '💧 Bombas reactivadas (modo normal)';
+                        setTimeout(() => { if (testStatus.textContent.startsWith('🧪') || testStatus.textContent.startsWith('💧')) testStatus.textContent = ''; }, 3500);
+                    }
+                } catch (e) {
+                    console.warn('Error alternando modo prueba:', e);
+                }
+            });
+        }
+
+        const railModal = document.getElementById('rail-test-modal');
+        const railStatus = document.getElementById('rail-modal-status');
+        const btnRailTest = document.getElementById('btn-rail-test');
+        const btnCloseRailModal = document.getElementById('btn-close-rail-modal');
+        if (btnRailTest && railModal) {
+            btnRailTest.addEventListener('click', () => {
+                if (railStatus) railStatus.textContent = '';
+                railModal.style.display = 'flex';
+            });
+            if (btnCloseRailModal) {
+                btnCloseRailModal.addEventListener('click', () => {
+                    railModal.style.display = 'none';
+                });
+            }
+            railModal.addEventListener('click', (e) => {
+                if (e.target === railModal) railModal.style.display = 'none';
+            });
+            railModal.querySelectorAll('[data-station]').forEach((btn) => {
+                btn.addEventListener('click', async () => {
+                    const st = Number(btn.getAttribute('data-station'));
+                    if (railStatus) {
+                        railStatus.textContent = st === 0 ? 'Regresando a tope 0 + 0.10s...' : `Moviendo carro a posición ${st}...`;
+                    }
+                    try {
+                        const res = await fetch('/api/admin/move_station', {
+                            method: 'POST',
+                            headers: { 'Content-Type': 'application/json' },
+                            body: JSON.stringify({ station: st })
+                        });
+                        const data = await res.json().catch(() => ({}));
+                        if (!res.ok) {
+                            if (railStatus) railStatus.textContent = data.message || 'Error moviendo carro';
+                            return;
+                        }
+                        if (railStatus) {
+                            railStatus.textContent = st === 0 ? 'En camino a origen 0' : `En camino a Pico ${st}`;
+                        }
+                    } catch (e) {
+                        if (railStatus) railStatus.textContent = 'Error de conexión';
+                    }
+                });
+            });
+        }
+
         const btnExitKiosk = document.getElementById('btn-exit-kiosk');
         if (btnExitKiosk) {
             btnExitKiosk.addEventListener('click', async () => {
                 if (!confirm('¿Salir de pantalla completa y volver al escritorio?')) return;
+                if (document.fullscreenElement) {
+                    await document.exitFullscreen().catch(() => {});
+                }
                 try {
                     const res = await fetch('/api/kiosk/exit', {
                         method: 'POST',
@@ -1265,6 +1512,24 @@
                 }
             });
         }
+
+        // Watchdog ligero: si isPreparingDrink queda activo pero el robot ya terminó en servidor, liberar UI
+        setInterval(async () => {
+            if (!isPreparingDrink) return;
+            try {
+                const res = await fetch('/api/iot/status', { cache: 'no-store' });
+                if (!res.ok) return;
+                const st = await res.json();
+                if (!st.robot_busy && st.state === 'idle') {
+                    isPreparingDrink = false;
+                    document.getElementById('drink-menu')?.classList.remove('busy');
+                    document.querySelectorAll('.menu-item').forEach(el => el.classList.remove('active'));
+                    stateText.textContent = 'DURMIENDO';
+                    stateText.style.color = '#444';
+                    subtitleText.textContent = '...';
+                }
+            } catch (e) {}
+        }, 4000);
 
         if (testInput) {
             testInput.addEventListener('keydown', (e) => {

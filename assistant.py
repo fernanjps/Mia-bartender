@@ -200,6 +200,8 @@ class VoiceAssistant:
                     self.set_state("idle")
             finally:
                 self._order_queue.task_done()
+                if self._order_queue.empty() and not self.robot.is_busy and self.state == "preparing_drink":
+                    self.set_state("idle")
 
     def enqueue_dispense(self, dispense, source="voice", on_step=None, on_complete=None):
         """Encola un pedido de cualquier canal (Voz/HTML/App) en la cola FIFO única.

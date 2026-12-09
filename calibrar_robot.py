@@ -194,11 +194,8 @@ def run_manual_jog(rc, times_map, config_path=DEFAULT_CONFIG_PATH):
             continue
         if raw in ("salir", "q", "exit"):
             break
-        if raw == "0":
-            rc.mover_motor(0, target_sec=0.0)
-            continue
-        if raw == "home":
-            rc.homing_tope_y_despegue(left_sec=0.4)
+        if raw in ("0", "home"):
+            rc.homing_tope_y_despegue()
             continue
         if raw in ("g1", "g2", "g3", "g4"):
             idx = int(raw[1])
@@ -207,7 +204,17 @@ def run_manual_jog(rc, times_map, config_path=DEFAULT_CONFIG_PATH):
             times_map[key] = val
             config.BOMBAS_TIEMPO_MOTOR_SEG[key] = val
             _save_motor_times_to_config(times_map, config_path=config_path)
-            print(f"💾 Guardado Pico {idx} ({key}) = {val:.2f}s en {config_path}")
+            # Recalcular y guardar MOTOR_TRAMOS_SEG automáticamente para mantener sincronía 1->2->3->4
+            for k in (1, 2, 3):
+                t_a = float(times_map.get(f"pump_{k}", 0.0) or 0.0)
+                t_b = float(times_map.get(f"pump_{k + 1}", 0.0) or 0.0)
+                diff = round(t_b - t_a, 2)
+                if diff > 0.0:
+                    t_key = f"{k}_{k + 1}"
+                    rc.motor_tramos_seg[t_key] = diff
+                    config.MOTOR_TRAMOS_SEG[t_key] = diff
+            _save_motor_tramos_to_config(rc.motor_tramos_seg, config_path=config_path)
+            print(f"💾 Guardado Pico {idx} ({key}) = {val:.2f}s y tramos sincronizados en {config_path}")
             continue
         if raw.startswith("arranque"):
             parts = raw.split()
@@ -248,10 +255,13 @@ def run_manual_jog(rc, times_map, config_path=DEFAULT_CONFIG_PATH):
 
         delta = max(-4.0, min(delta, 4.0))
         # Compensación de arranque desactivada: movimiento en segundos puros desde origen 0.00s
-        # t_arr = max(0.0, float(getattr(rc, "motor_arranque_seg", 0.0) or 0.0))
-        new_t = round(max(0.0, rc.current_time_sec + delta), 2)
-        est_cm = round(new_t / max(0.01, float(config.SEGUNDOS_POR_CM)), 1)
-        rc.mover_motor(est_cm, target_sec=new_t)
+        # Si piden negativo más allá de 0.00s, mover físicamente a la izquierda para rescatar desde cualquier punto
+        if delta < 0 and (rc.current_time_sec + delta) < 0:
+            rc.mover_izquierda_manual(abs(delta))
+        else:
+            new_t = round(max(0.0, rc.current_time_sec + delta), 2)
+            est_cm = round(new_t / max(0.01, float(config.SEGUNDOS_POR_CM)), 1)
+            rc.mover_motor(est_cm, target_sec=new_t)
 
 
 def run_pump_test(rc, pump_num, seconds):
@@ -411,7 +421,7 @@ def run_interactive_menu(rc, times_map, config_path=DEFAULT_CONFIG_PATH):
             except ValueError:
                 print("⚠️ Valor inválido. Ejemplo: 0.65")
         elif op == "0":
-            rc.mover_motor(0, target_sec=0.0)
+            rc.homing_tope_y_despegue()
 
 
 def main():

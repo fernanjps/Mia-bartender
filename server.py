@@ -57,6 +57,46 @@ def start_mia_backend():
     if FIREBASE_ENABLED:
         firebase_bridge = FirebaseBridge(mia, socketio=socketio)
         firebase_bridge.start()
+    if sys.platform.startswith("linux"):
+        threading.Thread(target=_wifi_keepalive_worker, daemon=True, name="WifiKeepalive").start()
+
+
+def _wifi_keepalive_worker():
+    """Mantiene activo wlan0 haciendo ping ligero al gateway y reconecta si cae tras 3 fallos."""
+    fails = 0
+    while True:
+        time.sleep(25)
+        try:
+            route_out = subprocess.check_output(["ip", "route", "show", "default"], text=True, timeout=3)
+            gw = None
+            for line in route_out.splitlines():
+                parts = line.split()
+                if "via" in parts:
+                    idx = parts.index("via")
+                    if idx + 1 < len(parts):
+                        gw = parts[idx + 1]
+                        break
+            if not gw:
+                fails += 1
+            else:
+                res = subprocess.run(
+                    ["ping", "-c", "1", "-W", "2", gw],
+                    stdout=subprocess.DEVNULL,
+                    stderr=subprocess.DEVNULL,
+                    timeout=4,
+                )
+                fails = 0 if res.returncode == 0 else (fails + 1)
+            if fails >= 3:
+                print("⚠️ [WIFI-KEEPALIVE] Sin respuesta del gateway; intentando reconectar wlan0...")
+                subprocess.run(
+                    ["nmcli", "-w", "10", "device", "connect", "wlan0"],
+                    stdout=subprocess.DEVNULL,
+                    stderr=subprocess.DEVNULL,
+                    timeout=12,
+                )
+                fails = 0
+        except Exception:
+            pass
 
 
 def _submit(text, origin):
@@ -227,6 +267,47 @@ def handle_admin_emergency_stop():
     return jsonify({"status": "emergency_stopped"}), 200
 
 
+@app.route('/api/admin/dry_run', methods=['GET', 'POST'])
+def handle_admin_dry_run():
+    """Activa/desactiva el modo prueba sin bombas (permite probar IA y carro sin riesgo para las bombas)."""
+    if not mia or not getattr(mia, "robot", None):
+        return jsonify({"status": "error", "message": "MIA offline"}), 503
+    if request.method == 'GET':
+        return jsonify({"enabled": bool(getattr(mia.robot, "dry_run_mode", False))}), 200
+    data = request.get_json(silent=True) or {}
+    if not _is_loopback(request.remote_addr):
+        pin_err = _check_admin_pin(data)
+        if pin_err:
+            return pin_err
+    current = bool(getattr(mia.robot, "dry_run_mode", False))
+    target = bool(data["enabled"]) if "enabled" in data else (not current)
+    val = mia.robot.set_dry_run_mode(target)
+    socketio.emit('dry_run_update', {'enabled': val})
+    return jsonify({"status": "ok", "enabled": val}), 200
+
+
+@app.route('/api/admin/move_station', methods=['POST'])
+def handle_admin_move_station():
+    """Mueve SOLO el carro a la estación 0..4 sin encender bombas (prueba rápida desde kiosco)."""
+    if not mia or not getattr(mia, "robot", None):
+        return jsonify({"status": "error", "message": "MIA offline"}), 503
+    data = request.get_json(silent=True) or {}
+    if not _is_loopback(request.remote_addr):
+        pin_err = _check_admin_pin(data)
+        if pin_err:
+            return pin_err
+    try:
+        station = int(data.get("station", -1))
+    except (TypeError, ValueError):
+        return jsonify({"status": "error", "message": "Estación inválida"}), 400
+    if station not in (0, 1, 2, 3, 4):
+        return jsonify({"status": "error", "message": "Usa estación 0..4"}), 400
+    if mia.robot.is_busy:
+        return jsonify({"status": "error", "message": "Robot ocupado"}), 409
+    threading.Thread(target=mia.robot.move_to_station_dry, args=(station,), daemon=True).start()
+    return jsonify({"status": "ok", "station": station}), 200
+
+
 @app.route('/api/kiosk/exit', methods=['POST'])
 def handle_kiosk_exit():
     """Cierra Chromium en modo kiosko para volver al escritorio sin teclado ni mouse."""
@@ -236,7 +317,7 @@ def handle_kiosk_exit():
         if pin_err:
             return pin_err
     try:
-        subprocess.Popen(["pkill", "-f", "chromium.*--kiosk"])
+        subprocess.Popen(["pkill", "-f", "chromium"])
         return jsonify({"status": "ok"}), 200
     except Exception as e:
         return jsonify({"status": "error", "message": str(e)}), 500
@@ -288,6 +369,7 @@ def handle_iot_status():
         "current_drink": mia.robot.current_drink,
         "current_position_cm": mia.robot.current_position,
         "hardware_active": mia.robot.hardware_active,
+        "dry_run": bool(getattr(mia.robot, "dry_run_mode", False)),
         "cup_present": mia.robot.cup_present,
         "last_sensor_distance_cm": mia.robot.last_sensor_distance_cm,
         "connected_clients": len(_clients),
@@ -405,6 +487,7 @@ def handle_connect(auth=None):
         mia.clients_connected = len(_clients)
         socketio.emit('state_update', {'state': mia.state, 'text': ''})
         socketio.emit('menu_update', {'drinks': mia.brain.get_menu(only_available=False)})
+        socketio.emit('dry_run_update', {'enabled': bool(getattr(mia.robot, 'dry_run_mode', False))})
     print(f"🔗 Navegador conectado ({len(_clients)} activos)")
 
 
