@@ -1,5 +1,6 @@
 <!DOCTYPE html>
 <html lang="es">
+
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
@@ -9,11 +10,13 @@
     <link rel="manifest" href="/static/manifest.json">
     <link rel="apple-touch-icon" href="/static/avatars/neutral.png">
     <title>MIA AI Avatar</title>
-    <link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@400;700&family=Inter:wght@300;600&display=swap" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@400;700&family=Inter:wght@300;600&display=swap"
+        rel="stylesheet">
     <style>
         * {
             box-sizing: border-box;
         }
+
         body {
             background-color: #050508;
             color: white;
@@ -23,9 +26,13 @@
             margin: 0;
             overflow: hidden;
         }
+
         #particles-bg {
             position: fixed;
-            top: 0; left: 0; right: 0; bottom: 0;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
             background: radial-gradient(circle at center, #111 0%, #000 100%);
             z-index: -1;
         }
@@ -60,6 +67,7 @@
             border-radius: 10px;
             flex-shrink: 0;
         }
+
         .status-dot {
             width: 10px;
             height: 10px;
@@ -67,6 +75,7 @@
             background: #ffcf00;
             flex-shrink: 0;
         }
+
         .status-text {
             font-family: 'Orbitron', sans-serif;
             font-size: 0.78rem;
@@ -77,6 +86,7 @@
             text-overflow: ellipsis;
             flex: 1;
         }
+
         #btn-exit-kiosk {
             margin-left: auto;
             width: 30px;
@@ -93,11 +103,34 @@
             justify-content: center;
             flex-shrink: 0;
         }
+
         #btn-exit-kiosk:hover,
         #btn-exit-kiosk:active {
             background: rgba(255, 51, 102, 0.35);
             color: #fff;
             border-color: #ff3366;
+        }
+
+        #btn-admin-icon {
+            width: 34px;
+            height: 34px;
+            border-radius: 9px;
+            border: 1px solid rgba(0, 240, 255, 0.35);
+            background: rgba(0, 240, 255, 0.08);
+            color: #00f0ff;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            text-decoration: none;
+            flex-shrink: 0;
+            transition: all 0.2s;
+        }
+
+        #btn-admin-icon:hover,
+        #btn-admin-icon:active {
+            background: rgba(0, 240, 255, 0.25);
+            color: #fff;
+            border-color: #00f0ff;
         }
 
         .mia-container,
@@ -112,6 +145,7 @@
             min-height: 0;
             min-width: 0;
         }
+
         .avatar-container {
             flex: 1;
             min-height: 0;
@@ -121,6 +155,7 @@
             align-items: center;
             transition: all 0.3s ease;
         }
+
         #avatar-img {
             width: 100%;
             height: 100%;
@@ -130,11 +165,13 @@
             box-shadow: 0 0 28px rgba(0, 240, 255, 0.22);
             transition: box-shadow 0.3s, transform 0.12s ease-out;
         }
+
         .status-panel {
             text-align: center;
             margin: 0;
             flex-shrink: 0;
         }
+
         #state-text {
             margin: 0;
             font-family: 'Orbitron', sans-serif;
@@ -142,11 +179,15 @@
             font-size: 1.05rem;
             color: #00f0ff;
         }
+
         /* Unlock Overlay */
         #unlock-overlay {
             position: fixed;
-            top: 0; left: 0; width: 100vw; height: 100vh;
-            background: rgba(0,0,0,0.9);
+            top: 0;
+            left: 0;
+            width: 100vw;
+            height: 100vh;
+            background: rgba(0, 0, 0, 0.9);
             color: #00f0ff;
             display: flex;
             flex-direction: column;
@@ -158,6 +199,7 @@
             text-align: center;
             backdrop-filter: blur(5px);
         }
+
         #unlock-overlay span {
             font-size: 1.2rem;
             color: #aaa;
@@ -175,14 +217,15 @@
             backdrop-filter: blur(8px);
             border: 1px solid rgba(0, 240, 255, 0.25);
             border-radius: 14px;
-            padding: 12px;
+            padding: 10px 12px;
             font-family: 'Orbitron', sans-serif;
             color: #ddd;
             display: flex;
             flex-direction: column;
-            justify-content: center;
-            gap: 8px;
+            justify-content: flex-start;
+            gap: 5px;
         }
+
         .menu-title {
             color: #00f0ff;
             font-size: 0.85rem;
@@ -192,10 +235,11 @@
             border-bottom: 1px solid rgba(0, 240, 255, 0.3);
             padding-bottom: 6px;
         }
+
         .menu-item {
             min-height: 50px;
             padding: 10px 14px;
-            font-size: 0.98rem;
+            font-size: 0.96rem;
             background: rgba(0, 240, 255, 0.06);
             border: 1px solid rgba(0, 240, 255, 0.18);
             border-radius: 10px;
@@ -208,17 +252,26 @@
             user-select: none;
             -webkit-tap-highlight-color: transparent;
         }
+
+        .menu-group {
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+        }
+
         .menu-item:hover,
         .menu-item:active {
             background: rgba(0, 240, 255, 0.18);
             border-color: rgba(0, 240, 255, 0.55);
             color: #fff;
         }
+
         .menu-item .pump {
             color: #00f0ff;
             font-weight: bold;
             flex-shrink: 0;
         }
+
         .menu-item.active {
             background: rgba(0, 240, 255, 0.22);
             border-color: #00f0ff;
@@ -226,14 +279,17 @@
             text-shadow: 0 0 10px #00f0ff;
             box-shadow: 0 0 14px rgba(0, 240, 255, 0.28);
         }
+
         .menu-item.unavailable {
             opacity: 0.45;
             text-decoration: line-through;
             cursor: not-allowed;
         }
+
         #drink-menu.busy .menu-item.active {
             opacity: 1;
         }
+
         #drink-menu.busy .menu-item:not(.active) {
             opacity: 0.45;
             pointer-events: none;
@@ -245,8 +301,8 @@
             min-height: 46px;
             max-height: 76px;
             text-align: center;
-            background: rgba(255,255,255,0.05);
-            border: 1px solid rgba(255,255,255,0.1);
+            background: rgba(255, 255, 255, 0.05);
+            border: 1px solid rgba(255, 255, 255, 0.1);
             padding: 8px 16px;
             border-radius: 14px;
             backdrop-filter: blur(8px);
@@ -256,6 +312,7 @@
             justify-content: center;
             overflow: hidden;
         }
+
         #subtitle-text {
             margin: 0;
             font-size: 1.05rem;
@@ -268,10 +325,22 @@
         }
 
         @keyframes breathing {
-            0% { transform: scale(1); box-shadow: 0 0 30px rgba(178, 0, 255, 0.4); }
-            50% { transform: scale(1.015); box-shadow: 0 0 46px rgba(178, 0, 255, 0.8); }
-            100% { transform: scale(1); box-shadow: 0 0 30px rgba(178, 0, 255, 0.4); }
+            0% {
+                transform: scale(1);
+                box-shadow: 0 0 30px rgba(178, 0, 255, 0.4);
+            }
+
+            50% {
+                transform: scale(1.015);
+                box-shadow: 0 0 46px rgba(178, 0, 255, 0.8);
+            }
+
+            100% {
+                transform: scale(1);
+                box-shadow: 0 0 30px rgba(178, 0, 255, 0.4);
+            }
         }
+
         .thinking-animation {
             animation: breathing 2s ease-in-out infinite;
         }
@@ -284,14 +353,15 @@
             width: 100%;
             flex-shrink: 0;
         }
+
         #btn-kiosk-stop,
-        #btn-kiosk-admin {
+        #btn-toggle-mocktails {
             height: 44px;
             border-radius: 10px;
             font-family: 'Orbitron', sans-serif;
-            font-size: 0.78rem;
+            font-size: 0.75rem;
             font-weight: 700;
-            letter-spacing: 1px;
+            letter-spacing: 0.8px;
             cursor: pointer;
             display: flex;
             align-items: center;
@@ -301,24 +371,35 @@
             -webkit-tap-highlight-color: transparent;
             transition: all 0.2s;
         }
+
         #btn-kiosk-stop {
             border: 1px solid rgba(255, 51, 102, 0.7);
             background: rgba(255, 51, 102, 0.16);
             color: #ff6b8b;
         }
+
         #btn-kiosk-stop:active {
             background: #ff3366;
             color: #fff;
         }
-        #btn-kiosk-admin {
-            border: 1px solid rgba(0, 240, 255, 0.45);
-            background: rgba(0, 240, 255, 0.08);
+
+        #btn-toggle-mocktails {
+            border: 1px solid rgba(0, 255, 136, 0.55);
+            background: rgba(0, 255, 136, 0.10);
+            color: #00ff88;
+        }
+
+        #btn-toggle-mocktails.active {
+            border-color: rgba(0, 240, 255, 0.65);
+            background: rgba(0, 240, 255, 0.14);
             color: #00f0ff;
         }
-        #btn-kiosk-admin:active {
-            background: rgba(0, 240, 255, 0.25);
+
+        #btn-toggle-mocktails:active {
+            background: rgba(0, 255, 136, 0.28);
             color: #fff;
         }
+
         #test-status {
             width: 100%;
             white-space: nowrap;
@@ -328,7 +409,10 @@
             color: #00f0ff;
             text-align: center;
         }
-        #test-status:empty { display: none; }
+
+        #test-status:empty {
+            display: none;
+        }
 
         /* Celulares en orientación vertical: avatar arriba, menú táctil abajo */
         @media (max-width: 700px) and (orientation: portrait) {
@@ -337,19 +421,23 @@
                 min-height: 100vh;
                 overflow-y: auto;
             }
+
             .kiosk-layout {
                 grid-template-columns: 1fr;
                 grid-template-rows: auto auto;
                 height: auto;
                 min-height: 100vh;
             }
+
             .avatar-stage {
                 order: -1;
                 min-height: 46vh;
             }
+
             .avatar-container {
                 max-height: 40vh;
             }
+
             .menu-item {
                 min-height: 46px;
                 font-size: 0.92rem;
@@ -357,6 +445,7 @@
         }
     </style>
 </head>
+
 <body>
     <div id="particles-bg"></div>
 
@@ -371,23 +460,43 @@
             <div class="header">
                 <div class="status-dot" id="status-dot"></div>
                 <div class="status-text" id="status-label">Conectando...</div>
+                <a href="/admin" id="btn-admin-icon" title="Admin y calibración" aria-label="Admin y calibración">
+                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+                        stroke-linecap="round" stroke-linejoin="round">
+                        <path
+                            d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z" />
+                    </svg>
+                </a>
                 <button type="button" id="btn-exit-kiosk" title="Salir de pantalla completa">✕</button>
             </div>
 
             <!-- Drink Menu (Táctil / Clicable) -->
             <div id="drink-menu">
-                <div class="menu-title">Drinks Menu (Toca para pedir)</div>
-                <div class="menu-item" id="menu-paloma" data-drink="Paloma">
-                    <span>Paloma</span> <span class="pump">[1]</span>
+                <div class="menu-title" id="menu-title-text">Cócteles con Alcohol (Toca para pedir)</div>
+                <div id="alcoholic-list" class="menu-group">
+                    <div class="menu-item" id="menu-paloma" data-drink="Destornillador" data-id="1">
+                        <span>Destornillador</span> <span class="pump">[1]</span>
+                    </div>
+                    <div class="menu-item" id="menu-margarita" data-drink="Vodka Toronja Fizz" data-id="2">
+                        <span>Vodka Toronja Fizz</span> <span class="pump">[2]</span>
+                    </div>
+                    <div class="menu-item" id="menu-citrus" data-drink="Tropical Fizz" data-id="3">
+                        <span>Tropical Fizz</span> <span class="pump">[3]</span>
+                    </div>
+                    <div class="menu-item" id="menu-paloma-dulce" data-drink="Orange Citrus" data-id="4">
+                        <span>Orange Citrus</span> <span class="pump">[4]</span>
+                    </div>
                 </div>
-                <div class="menu-item" id="menu-margarita" data-drink="Margarita con toronja">
-                    <span>Margarita con toronja</span> <span class="pump">[2]</span>
-                </div>
-                <div class="menu-item" id="menu-citrus" data-drink="Tequila Citrus">
-                    <span>Tequila Citrus</span> <span class="pump">[3]</span>
-                </div>
-                <div class="menu-item" id="menu-paloma-dulce" data-drink="Paloma Dulce">
-                    <span>Paloma Dulce</span> <span class="pump">[4]</span>
+                <div id="mocktail-list" class="menu-group" style="display: none;">
+                    <div class="menu-item" id="menu-toronja-fresh" data-drink="Toronja Fresh" data-id="5">
+                        <span>Toronja Fresh</span> <span class="pump">[1]</span>
+                    </div>
+                    <div class="menu-item" id="menu-tropical-zero" data-drink="Tropical Zero" data-id="6">
+                        <span>Tropical Zero</span> <span class="pump">[2]</span>
+                    </div>
+                    <div class="menu-item" id="menu-citrus-natural" data-drink="Citrus Natural" data-id="7">
+                        <span>Citrus Natural</span> <span class="pump">[3]</span>
+                    </div>
                 </div>
             </div>
 
@@ -395,7 +504,8 @@
             <div id="test-status"></div>
             <div class="kiosk-actions">
                 <button type="button" id="btn-kiosk-stop" title="Parada de emergencia inmediata">PARAR</button>
-                <a href="/admin" id="btn-kiosk-admin" title="Panel de calibración Admin">ADMIN</a>
+                <button type="button" id="btn-toggle-mocktails" title="Ver bebidas sin alcohol (opcional)">SIN ALCOHOL
+                    0%</button>
             </div>
         </aside>
 
@@ -541,13 +651,13 @@
             if (text && typeof text === 'object') text = text.text;
             if (!text || typeof text !== 'string') return 'neutral';
             text = text.toLowerCase();
-            
+
             if (text.match(/llorar|lloro|despedida|llorando|lágrimas/)) return 'llorando';
             if (text.match(/chao|adiós|adios|me voy|triste|pena|mal|duele/)) return 'triste';
             if (text.match(/enoj|molest|odio|maldit|rabia|furia|tonto|estúpid/)) return 'enojada';
             if (text.match(/chiste|jaj|jej|brom|ris|divertid/)) return 'riendose';
             if (text.match(/feliz|alegre|bien|genial|graci|hola|excelente|amor/)) return 'feliz';
-            
+
             return 'neutral';
         }
 
@@ -555,16 +665,16 @@
         function getSpeakingFrames(emotion) {
             const closedFrame = imgMap[emotion] || imgMap.neutral;
             let openFrame = imgMap.hablando;
-            
+
             // Si está alegre/riendose usa "riendose" como boca abierta
             if (emotion === 'feliz' || emotion === 'riendose') {
                 openFrame = imgMap.riendose;
-            } 
+            }
             // Si está triste/llorando usa "llorando" como boca abierta
             else if (emotion === 'triste' || emotion === 'llorando') {
                 openFrame = imgMap.llorando;
             }
-            
+
             return { closed: closedFrame, open: openFrame };
         }
 
@@ -583,7 +693,7 @@
                 const bufferLength = analyser.frequencyBinCount;
                 dataArray = new Uint8Array(bufferLength);
             }
-            
+
             if (audioCtx.state === 'suspended') {
                 audioCtx.resume();
             }
@@ -594,7 +704,7 @@
                     source.connect(analyser);
                     analyser.connect(audioCtx.destination);
                     sourceMap.set(audioElement, source);
-                } catch(e) {
+                } catch (e) {
                     console.warn("Audio connection warning:", e);
                 }
             }
@@ -604,13 +714,13 @@
             if (monitorInterval) {
                 cancelAnimationFrame(monitorInterval);
             }
-            
+
             function updateMouth() {
                 if (!isPlaying || !analyser) {
                     stopTalkingAnimation();
                     return;
                 }
-                
+
                 analyser.getByteFrequencyData(dataArray);
                 let sum = 0;
                 let activeFrequencies = 0;
@@ -618,18 +728,18 @@
                     sum += dataArray[i];
                     if (dataArray[i] > 0) activeFrequencies++;
                 }
-                
+
                 let average = activeFrequencies > 0 ? (sum / activeFrequencies) : 0;
-                
+
                 // Suavizado exponencial para evitar saltos bruscos
                 smoothAverage = 0.6 * smoothAverage + 0.4 * average;
-                
+
                 const now = Date.now();
                 if (now - lastImageUpdateTime >= IMAGE_UPDATE_THROTTLE) {
                     const frames = getSpeakingFrames(currentEmotion);
                     let targetImg = frames.closed;
                     let targetTransform = 'scaleY(1) translateY(0)';
-                    
+
                     if (smoothAverage > 10) {
                         isTalking = true;
                         if (smoothAverage <= 20) {
@@ -644,7 +754,7 @@
                             targetImg = (cycle === 0) ? imgMap.hablando : imgMap.hablando_pronunciando;
                             targetTransform = 'scaleY(1.03) translateY(-3px)';
                         }
-                        
+
                         // Parpadeo aleatorio al hablar (ojos cerrados con boca abierta)
                         if (Math.random() < 0.12) {
                             targetImg = imgMap.boca_abierta_ojos_cerrado;
@@ -653,17 +763,17 @@
                         isTalking = false;
                         targetImg = frames.closed;
                     }
-                    
+
                     setAvatarSrc(targetImg);
                     if (avatarImg.style.transform !== targetTransform) {
                         avatarImg.style.transform = targetTransform;
                     }
                     lastImageUpdateTime = now;
                 }
-                
+
                 monitorInterval = requestAnimationFrame(updateMouth);
             }
-            
+
             updateMouth();
         }
 
@@ -780,7 +890,7 @@
                     subtitleText.textContent = 'Preparando: ' + text;
                     avatarImg.src = imgMap.feliz;
                     avatarImg.style.boxShadow = '0 0 30px #ff8800';
-                    
+
                     // Resaltar dinámicamente en el menú
                     document.querySelectorAll('.menu-item').forEach(el => el.classList.remove('active'));
                     const targetDrink = text.toLowerCase().trim();
@@ -867,7 +977,7 @@
 
             // Analizar la emoción del fragmento que llega (Legacy fallback)
             const newEmot = analyzeEmotion(text);
-            if(newEmot !== 'neutral') currentEmotion = newEmot;
+            if (newEmot !== 'neutral') currentEmotion = newEmot;
 
             let audioObj = null;
             if (audioB64) {
@@ -890,13 +1000,13 @@
             if (audioQueue.length === 0) {
                 isPlaying = false;
                 stopTalkingAnimation();
-                
+
                 // Solo notificar al servidor si ya recibimos la confirmación de que se envió todo el audio
                 if (allAudioReceived) {
                     socket.emit('audio_finished');
                     allAudioReceived = false;
                 }
-                
+
                 // Si el robot sigue sirviendo físicamente, mantener estado PREPARANDO en vez de dormir
                 if (isPreparingDrink) {
                     stateText.textContent = 'PREPARANDO';
@@ -918,7 +1028,7 @@
             isPlaying = true;
             const chunk = audioQueue.shift();
             currentEmotion = chunk.emotion;
-            
+
             // Interfaz visual
             stateText.textContent = 'HABLANDO';
             stateText.style.color = '#ffcf00';
@@ -1016,15 +1126,50 @@
         }
         bindMenuClicks();
 
-        // Sincronizar menú en tiempo real desde inventario.json (nombres, IDs [1..N] y agotados)
-        socket.on('menu_update', (data) => {
-            const container = document.getElementById('drink-menu');
-            const drinks = (data && Array.isArray(data.drinks)) ? data.drinks : null;
-            if (!container || !drinks || drinks.length === 0) return;
+        // Alternar catálogo principal (Con Alcohol) y provisional opcional (Sin Alcohol 0%)
+        let showingMocktails = false;
+        function applyMenuCategoryView() {
+            const btnToggle = document.getElementById('btn-toggle-mocktails');
+            const alcList = document.getElementById('alcoholic-list');
+            const mockList = document.getElementById('mocktail-list');
+            const menuTitle = document.getElementById('menu-title-text');
+            if (!alcList || !mockList || !menuTitle) return;
+            alcList.style.display = showingMocktails ? 'none' : 'flex';
+            mockList.style.display = showingMocktails ? 'flex' : 'none';
+            menuTitle.textContent = showingMocktails
+                ? 'Sin Alcohol · 0% (Opcional)'
+                : 'Cócteles con Alcohol (Toca para pedir)';
+            if (btnToggle) {
+                btnToggle.textContent = showingMocktails ? 'CON ALCOHOL' : 'SIN ALCOHOL 0%';
+                btnToggle.classList.toggle('active', showingMocktails);
+            }
+        }
+        (function () {
+            const btnToggle = document.getElementById('btn-toggle-mocktails');
+            if (btnToggle) {
+                btnToggle.addEventListener('click', () => {
+                    showingMocktails = !showingMocktails;
+                    applyMenuCategoryView();
+                });
+            }
+            applyMenuCategoryView();
+        })();
 
-            container.innerHTML = '<div class="menu-title">Drinks Menu (Toca para pedir)</div>';
+        // Sincronizar menú en tiempo real desde inventario.json (separado en Con Alcohol y Sin Alcohol 0%)
+        socket.on('menu_update', (data) => {
+            const alcList = document.getElementById('alcoholic-list');
+            const mockList = document.getElementById('mocktail-list');
+            const drinks = (data && Array.isArray(data.drinks)) ? data.drinks : null;
+            if (!alcList || !mockList || !drinks || drinks.length === 0) return;
+
+            alcList.innerHTML = '';
+            mockList.innerHTML = '';
+            let alcCount = 0;
+            let mockCount = 0;
             drinks.forEach((d, i) => {
                 const slotId = d.id || (i + 1);
+                const isMocktail = !((d.ingredientes || []).some(ing => /\b(vodka|tequila|licor|ron|whisky|gin)\b/i.test(String(ing))));
+                const displayNum = isMocktail ? (++mockCount) : (++alcCount);
                 const el = document.createElement('div');
                 el.className = 'menu-item' + (d.available === false ? ' unavailable' : '');
                 el.setAttribute('data-drink', d.nombre || '');
@@ -1034,12 +1179,13 @@
                 nameSpan.textContent = d.nombre || ('Cóctel ' + slotId);
                 const pumpSpan = document.createElement('span');
                 pumpSpan.className = 'pump';
-                pumpSpan.textContent = d.available === false ? '[AGOTADO]' : ('[' + slotId + ']');
+                pumpSpan.textContent = d.available === false ? '[AGOTADO]' : ('[' + displayNum + ']');
 
                 el.appendChild(nameSpan);
                 el.appendChild(pumpSpan);
-                container.appendChild(el);
+                (isMocktail ? mockList : alcList).appendChild(el);
             });
+            applyMenuCategoryView();
             bindMenuClicks();
         });
 
@@ -1169,7 +1315,7 @@
             if (btnMic) {
                 btnMic.addEventListener('click', () => {
                     unlockAudio();
-                    try { singleRec.start(); } catch(err) { singleRec.stop(); }
+                    try { singleRec.start(); } catch (err) { singleRec.stop(); }
                 });
             }
 
@@ -1199,7 +1345,7 @@
 
             wakeRec.onend = () => {
                 if (isWakeActive) {
-                    try { wakeRec.start(); } catch(err) {}
+                    try { wakeRec.start(); } catch (err) { }
                 } else {
                     if (btnWake) btnWake.classList.remove('on');
                     if (testStatus) testStatus.textContent = '';
@@ -1219,11 +1365,11 @@
                     if (isWakeActive) {
                         btnWake.classList.add('on');
                         if (testStatus) testStatus.textContent = '👂 Escuchando "Hey MIA"...';
-                        try { wakeRec.start(); } catch(err) {}
+                        try { wakeRec.start(); } catch (err) { }
                     } else {
                         btnWake.classList.remove('on');
                         if (testStatus) testStatus.textContent = '👂 Detenido';
-                        try { wakeRec.stop(); } catch(err) {}
+                        try { wakeRec.stop(); } catch (err) { }
                         setTimeout(() => { testStatus.textContent = ''; }, 1500);
                     }
                 });
@@ -1238,4 +1384,5 @@
         }
     </script>
 </body>
+
 </html>

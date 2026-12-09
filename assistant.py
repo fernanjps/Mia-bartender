@@ -10,7 +10,7 @@ from robot_control import RobotControl
 from config import (
     VISUAL_COMMENT_COOLDOWN, VISION_CHECK_INTERVAL,
     VISION_POST_COMMENT_PAUSE, PROACTIVE_VISION, VISION_KEYWORDS,
-    ENABLE_BACKEND_MIC, VISION_MODEL, PROACTIVE_POUR_COMMENT
+    ENABLE_BACKEND_MIC, VISION_MODEL, VISION_ENABLED, PROACTIVE_POUR_COMMENT
 )
 
 
@@ -34,7 +34,9 @@ class VoiceAssistant:
         self.audio_queue = Queue()  # Cola usada si el Ear está apagado / sin micrófono
         self.clients_connected = 0  # Navegadores conectados (los actualiza server.py)
 
-        self.eye = Eye(vision_model=VISION_MODEL)
+        self.eye = Eye(vision_model=VISION_MODEL) if VISION_ENABLED else None
+        if not VISION_ENABLED:
+            print("👁️ [EYE] Visión/Moondream desactivada (MIA_VISION_ENABLED=false).")
         self.voice = Voice()
         self.brain = Brain()
         self.robot = RobotControl()
@@ -59,6 +61,9 @@ class VoiceAssistant:
         self._speaking_lock = threading.Lock()
         self.audio_playback_done = threading.Event()
         self.latest_frontend_image = None
+        self._order_queue = Queue(maxsize=4)
+        self._order_queue_lock = threading.Lock()
+        self._dispense_worker_thread = None
 
         # Todo audio generado (respuestas, "¿Sí?", agradecimientos) se envía al navegador
         self.voice.on_audio_ready = lambda text, b64: self.set_state(
@@ -67,7 +72,9 @@ class VoiceAssistant:
         self.voice.local_playback_check = lambda: self.clients_connected <= 0
 
         if self.ear:
-            self.ear.set_mute_check(lambda: self._speaking_lock.locked() or self.voice.is_speaking)
+            self.ear.set_mute_check(
+                lambda: self._speaking_lock.locked() or self.voice.is_speaking or self.robot.is_busy
+            )
             self.ear.set_wake_callback(self._on_wake)
 
         print("=" * 50)
@@ -97,6 +104,8 @@ class VoiceAssistant:
         self.voice.speak_async("¿Sí?")
 
     def _needs_vision(self, text):
+        if not VISION_ENABLED or self.eye is None:
+            return False
         t = text.lower()
         return any(kw in t for kw in VISION_KEYWORDS)
 
@@ -121,45 +130,93 @@ class VoiceAssistant:
     # Robot (segundo plano)
     # ------------------------------------------------------------------
 
-    def _start_dispense(self, dispense):
-        if self.robot.is_busy:
-            print("⚠️ [ROBOT] Ocupado, pedido ignorado.")
-            return False
-
-        def on_step(idx, total, drink_name):
-            if not (PROACTIVE_POUR_COMMENT and total >= 2 and idx == 1):
-                return
-            if self._speaking_lock.locked() or self.voice.is_speaking:
-                return
-            if self._speaking_lock.acquire(blocking=False):
+    def clear_order_queue(self):
+        """Vacía cualquier bebida pendiente en cola tras una parada de emergencia."""
+        with self._order_queue_lock:
+            while not self._order_queue.empty():
                 try:
-                    self.voice.speak_async(f"Ya va el primer ingrediente de tu {drink_name}, el riel sigue trabajando.")
-                finally:
-                    self._speaking_lock.release()
+                    self._order_queue.get_nowait()
+                    self._order_queue.task_done()
+                except Empty:
+                    break
 
-        def job():
-            drink = dispense.get("trago", "bebida")
+    def _ensure_dispense_worker(self):
+        """Asegura que el hilo único FIFO de dispensado esté activo."""
+        if self._dispense_worker_thread is None or not self._dispense_worker_thread.is_alive():
+            if not self.is_running:
+                self.is_running = True
+            self._dispense_worker_thread = threading.Thread(
+                target=self._dispense_queue_worker, daemon=True, name="DispenseQueueWorker"
+            )
+            self._dispense_worker_thread.start()
+
+    def _dispense_queue_worker(self):
+        """Consumidor único FIFO para los 3 canales (Voz, HTML, App): impide choques simultáneos."""
+        while self.is_running:
             try:
-                print(f"🍹 [DISPENSER] Preparando '{drink}' en segundo plano...")
-                ok = self.robot.execute_dispense(dispense, on_step_completed=on_step)
+                item = self._order_queue.get(timeout=0.5)
+            except Empty:
+                continue
+            dispense, source, on_step_cb, on_complete_cb = item
+            drink = dispense.get("trago", "bebida")
+            ok = False
+            try:
+                print(f"🍹 [DISPENSER-{source.upper()}] Ejecutando '{drink}' desde cola única...")
+                def _step_wrapper(idx, total, drink_name):
+                    if PROACTIVE_POUR_COMMENT and total >= 2 and idx == 1:
+                        if not (self._speaking_lock.locked() or self.voice.is_speaking):
+                            if self._speaking_lock.acquire(blocking=False):
+                                try:
+                                    self.voice.speak_async(f"Ya va el primer ingrediente de tu {drink_name}, el riel sigue trabajando.")
+                                finally:
+                                    self._speaking_lock.release()
+                    if on_step_cb:
+                        on_step_cb(idx, total, drink_name)
+
+                ok = self.robot.execute_dispense(dispense, on_step_completed=_step_wrapper)
                 if self.socketio:
                     self.socketio.emit("menu_update", {"drinks": self.brain.get_menu(only_available=False)})
-                # Esperar a que MIA termine de hablar la confirmación antes de agradecer
-                with self._speaking_lock:
-                    if ok:
-                        self._say(f"Tu {drink} está lista. ¡Que la disfrutes!")
-                    else:
-                        self._say(f"Lo siento, tuve un problema preparando tu {drink}.")
+                if on_complete_cb:
+                    try:
+                        on_complete_cb(ok, drink)
+                    except Exception as cb_err:
+                        print(f"⚠️ [DISPENSER] Error en callback final: {cb_err}")
+                if source != "firebase":
+                    with self._speaking_lock:
+                        if ok:
+                            self._say(f"Aquí tienes tu {drink}. No digo el nombre porque después se emocionan.")
+                        else:
+                            self._say(f"Lo siento, tuve un problema preparando tu {drink}.")
+                if self._order_queue.empty():
                     self.set_state("idle")
             except Exception as e:
-                print(f"❌ [ROBOT] Error en el dispensado: {e}")
-                self.set_state("idle")
+                print(f"❌ [ROBOT] Error en cola de dispensado: {e}")
+                if on_complete_cb:
+                    try:
+                        on_complete_cb(False, drink)
+                    except Exception:
+                        pass
+                if self._order_queue.empty():
+                    self.set_state("idle")
+            finally:
+                self._order_queue.task_done()
 
-        if self.socketio:
-            self.socketio.start_background_task(job)
-        else:
-            threading.Thread(target=job, daemon=True, name="Dispense").start()
-        return True
+    def enqueue_dispense(self, dispense, source="voice", on_step=None, on_complete=None):
+        """Encola un pedido de cualquier canal (Voz/HTML/App) en la cola FIFO única.
+        Retorna (accepted: bool, status: 'started' | 'queued' | 'queue_full')."""
+        self._ensure_dispense_worker()
+        with self._order_queue_lock:
+            if self._order_queue.full():
+                print(f"⚠️ [ROBOT] Cola llena (máx 4), pedido '{dispense.get('trago')}' de {source} rechazado.")
+                return False, "queue_full"
+            was_busy = self.robot.is_busy or not self._order_queue.empty()
+            self._order_queue.put((dispense, source, on_step, on_complete))
+            return True, ("queued" if was_busy else "started")
+
+    def _start_dispense(self, dispense):
+        """Compatibilidad: encola pedido de voz en la cola única FIFO."""
+        ok, _status = self.enqueue_dispense(dispense, source="voice")
+        return ok
 
     # ------------------------------------------------------------------
     # Procesamiento de un comando
@@ -287,11 +344,13 @@ class VoiceAssistant:
             return
         self.is_running = True
         print("\n🟢 MIA activada — Di 'Hey MIA' para hablarme\n")
-        targets = [("Audio", self._listen_for_commands)]
+        targets = [("Audio", self._listen_for_commands), ("DispenseQueue", self._dispense_queue_worker)]
         if PROACTIVE_VISION:
             targets.insert(0, ("Vision", self._react_to_vision))
         for name, target in targets:
             t = threading.Thread(target=target, daemon=True, name=f"MIA-{name}")
+            if name == "DispenseQueue":
+                self._dispense_worker_thread = t
             t.start()
             self._threads.append(t)
 
@@ -301,7 +360,8 @@ class VoiceAssistant:
         if self.ear:
             self.ear.stop_listening()
         self.voice.stop()
-        self.eye.cleanup()
+        if self.eye:
+            self.eye.cleanup()
         self.robot.cleanup()
         for t in self._threads:
             t.join(timeout=3)

@@ -198,13 +198,13 @@ class MIAFirebaseManager {
 
     data class CalibrationConfig(
         val tramo12: Float = 0.8f,
-        val tramo23: Float = 1.0f,
-        val tramo34: Float = 0.7f,
+        val tramo23: Float = 0.8f,
+        val tramo34: Float = 0.65f,
         val pump1: Float = 1.25f,
-        val pump2: Float = 1.8f,
+        val pump2: Float = 2.0f,
         val pump3: Float = 3.05f,
         val pump4: Float = 3.75f,
-        val arranque: Float = 0.08f,
+        val arranque: Float = 0.09f,
         val retroceso: Float = 0.88f,
         val pesoPor100Ml: Float = 0.0f,
         val mlPorSeg: Float = 40.0f,
@@ -212,15 +212,16 @@ class MIAFirebaseManager {
         val overridePump1: Float = 0.0f,
         val overridePump2: Float = 0.0f,
         val overridePump3: Float = 0.0f,
-        val overridePump4: Float = 0.0f
+        val overridePump4: Float = 0.0f,
+        val revision: Int = 1
     )
 
     fun fetchCalibration(
         scope: CoroutineScope,
-        onResult: (CalibrationConfig) -> Unit
+        onResult: (CalibrationConfig?) -> Unit
     ) {
         scope.launch(Dispatchers.IO) {
-            var cfg = CalibrationConfig()
+            var cfg: CalibrationConfig? = null
             try {
                 val req = Request.Builder()
                     .url("$BASE_URL/dispenser/calibration.json")
@@ -234,27 +235,32 @@ class MIAFirebaseManager {
                         val tramos = json.getAsJsonObject("motor_tramos_seg")
                         val pumps = json.getAsJsonObject("bombas_tiempo_motor_seg")
                         val overrides = json.getAsJsonObject("bombas_segundos_override")
-                        fun JsonObject?.f(k: String, d: Float): Float =
-                            try { this?.get(k)?.takeIf { !it.isJsonNull }?.asFloat ?: d } catch (_: Exception) { d }
+                        if (tramos != null && pumps != null) {
+                            val defaults = CalibrationConfig()
+                            fun JsonObject?.f(k: String, d: Float): Float =
+                                try { this?.get(k)?.takeIf { !it.isJsonNull }?.asFloat ?: d } catch (_: Exception) { d }
+                            val rev = try { json.get("revision")?.takeIf { !it.isJsonNull }?.asInt ?: 1 } catch (_: Exception) { 1 }
 
-                        cfg = CalibrationConfig(
-                            tramo12 = tramos.f("1_2", cfg.tramo12),
-                            tramo23 = tramos.f("2_3", cfg.tramo23),
-                            tramo34 = tramos.f("3_4", cfg.tramo34),
-                            pump1 = pumps.f("pump_1", cfg.pump1),
-                            pump2 = pumps.f("pump_2", cfg.pump2),
-                            pump3 = pumps.f("pump_3", cfg.pump3),
-                            pump4 = pumps.f("pump_4", cfg.pump4),
-                            arranque = json.f("motor_arranque_seg", cfg.arranque),
-                            retroceso = json.f("motor_factor_retroceso", cfg.retroceso),
-                            pesoPor100Ml = json.f("motor_compensacion_peso_100ml", cfg.pesoPor100Ml),
-                            mlPorSeg = json.f("bombas_ml_por_segundo", cfg.mlPorSeg),
-                            cebado = json.f("bomba_segundos_cebado", cfg.cebado),
-                            overridePump1 = overrides.f("pump_1", cfg.overridePump1),
-                            overridePump2 = overrides.f("pump_2", cfg.overridePump2),
-                            overridePump3 = overrides.f("pump_3", cfg.overridePump3),
-                            overridePump4 = overrides.f("pump_4", cfg.overridePump4)
-                        )
+                            cfg = CalibrationConfig(
+                                tramo12 = tramos.f("1_2", defaults.tramo12),
+                                tramo23 = tramos.f("2_3", defaults.tramo23),
+                                tramo34 = tramos.f("3_4", defaults.tramo34),
+                                pump1 = pumps.f("pump_1", defaults.pump1),
+                                pump2 = pumps.f("pump_2", defaults.pump2),
+                                pump3 = pumps.f("pump_3", defaults.pump3),
+                                pump4 = pumps.f("pump_4", defaults.pump4),
+                                arranque = json.f("motor_arranque_seg", defaults.arranque),
+                                retroceso = json.f("motor_factor_retroceso", defaults.retroceso),
+                                pesoPor100Ml = json.f("motor_compensacion_peso_100ml", defaults.pesoPor100Ml),
+                                mlPorSeg = json.f("bombas_ml_por_segundo", defaults.mlPorSeg),
+                                cebado = json.f("bomba_segundos_cebado", defaults.cebado),
+                                overridePump1 = overrides.f("pump_1", defaults.overridePump1),
+                                overridePump2 = overrides.f("pump_2", defaults.overridePump2),
+                                overridePump3 = overrides.f("pump_3", defaults.overridePump3),
+                                overridePump4 = overrides.f("pump_4", defaults.overridePump4),
+                                revision = rev
+                            )
+                        }
                     }
                 }
             } catch (_: Exception) {}
@@ -290,6 +296,7 @@ class MIAFirebaseManager {
             "motor_compensacion_peso_100ml" to cfg.pesoPor100Ml,
             "bombas_ml_por_segundo" to cfg.mlPorSeg,
             "bomba_segundos_cebado" to cfg.cebado,
+            "revision" to cfg.revision,
             "source" to "android",
             "updated_at" to System.currentTimeMillis()
         )

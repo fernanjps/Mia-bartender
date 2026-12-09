@@ -74,6 +74,10 @@ class MainActivity : AppCompatActivity() {
 
     private var isRobotOnline = false
     private var currentMachineBusy = false
+    private var lastRobotState: MIAFirebaseManager.DispenserState? = null
+    private var showNonAlcoholicOnly = false
+    private lateinit var btnTabAlcoholic: MaterialButton
+    private lateinit var btnTabNonAlcoholic: MaterialButton
     private val orderButtons = mutableListOf<MaterialButton>()
 
     private val requestNotificationPermissionLauncher = registerForActivityResult(
@@ -188,6 +192,24 @@ class MainActivity : AppCompatActivity() {
         findViewById<ImageButton>(R.id.btn_admin_calibration).setOnClickListener {
             promptAdminPinForCalibration()
         }
+
+        btnTabAlcoholic = findViewById(R.id.btn_tab_alcoholic)
+        btnTabNonAlcoholic = findViewById(R.id.btn_tab_non_alcoholic)
+        btnTabAlcoholic.setOnClickListener {
+            if (showNonAlcoholicOnly) {
+                showNonAlcoholicOnly = false
+                updateCategoryTabStyles()
+                populateCocktailsMenu()
+            }
+        }
+        btnTabNonAlcoholic.setOnClickListener {
+            if (!showNonAlcoholicOnly) {
+                showNonAlcoholicOnly = true
+                updateCategoryTabStyles()
+                populateCocktailsMenu()
+            }
+        }
+        updateCategoryTabStyles()
     }
 
     private fun togglePushToTalk() {
@@ -376,10 +398,13 @@ class MainActivity : AppCompatActivity() {
         // 2. Pedidos de cócteles por voz (en modo Push-to-Talk basta nombrar el cóctel)
         var detectedDrink: String? = null
         when {
-            normalized.contains("paloma dulce") -> detectedDrink = "Paloma Dulce"
-            normalized.contains("paloma") -> detectedDrink = "Paloma"
-            normalized.contains("margarita") || normalized.contains("toronja") -> detectedDrink = "Margarita con toronja"
-            normalized.contains("tequila") || normalized.contains("citrus") -> detectedDrink = "Tequila Citrus"
+            normalized.contains("destornillador") || normalized.contains("screwdriver") -> detectedDrink = "Destornillador"
+            normalized.contains("vodka toronja fizz") || normalized.contains("toronja fizz") -> detectedDrink = "Vodka Toronja Fizz"
+            normalized.contains("tropical fizz") -> detectedDrink = "Tropical Fizz"
+            normalized.contains("orange citrus") -> detectedDrink = "Orange Citrus"
+            normalized.contains("toronja fresh") || normalized.contains("fresh") -> detectedDrink = "Toronja Fresh"
+            normalized.contains("tropical zero") -> detectedDrink = "Tropical Zero"
+            normalized.contains("citrus natural") || normalized.contains("natural") -> detectedDrink = "Citrus Natural"
         }
 
         if (detectedDrink != null) {
@@ -424,7 +449,7 @@ class MainActivity : AppCompatActivity() {
         // 4. Preguntas de Carta / Menú / Qué cócteles tienes
         if (normalized.contains("coctel") || normalized.contains("menu") || normalized.contains("carta") || 
             normalized.contains("trago") || normalized.contains("tienes") || normalized.contains("que hay")) {
-            val menuMsg = "Tengo 4 deliciosos cócteles: Paloma clásica, Margarita con toronja, Tequila Citrus y Paloma Dulce. Puedes pedírmelo en voz alta o tocar la pantalla."
+            val menuMsg = "Tengo 4 cócteles con vodka: Destornillador, Vodka Toronja Fizz, Tropical Fizz y Orange Citrus; y 3 opciones sin alcohol: Toronja Fresh, Tropical Zero y Citrus Natural."
             tvVoiceTitle.text = "📜 CARTA DE CÓCTELES"
             tvVoiceTitle.setTextColor(ContextCompat.getColor(this, R.color.neon_cyan))
             tvVoiceHint.text = menuMsg
@@ -436,11 +461,14 @@ class MainActivity : AppCompatActivity() {
         // 5. Preguntas de Ingredientes y Recetas
         if (normalized.contains("ingrediente") || normalized.contains("lleva") || normalized.contains("receta") || normalized.contains("contiene")) {
             val ingMsg = when {
-                normalized.contains("paloma dulce") -> "La Paloma Dulce lleva tequila blanco, licor de naranja y refresco de toronja suave."
-                normalized.contains("paloma") -> "La Paloma clásica lleva tequila blanco, refresco de toronja y un toque de jugo de limón fresco."
-                normalized.contains("margarita") -> "La Margarita con toronja lleva tequila blanco, licor de naranja, jugo de limón y un splash de toronja."
-                normalized.contains("tequila") || normalized.contains("citrus") -> "El Tequila Citrus lleva tequila blanco, jugo de limón y licor de naranja, sin toronja."
-                else -> "Nuestros cócteles llevan Tequila blanco, Licor de naranja, Limón y Toronja. ¿De cuál deseas saber la receta exacta?"
+                normalized.contains("destornillador") || normalized.contains("screwdriver") -> "El Destornillador lleva Vodka y Jugo de naranja."
+                normalized.contains("vodka toronja fizz") || normalized.contains("toronja fizz") -> "El Vodka Toronja Fizz lleva Vodka, refresco de toronja Witi y jugo de limón."
+                normalized.contains("tropical fizz") -> "El Tropical Fizz lleva Vodka, jugo de naranja y refresco de toronja Witi."
+                normalized.contains("orange citrus") -> "El Orange Citrus lleva Vodka, jugo de naranja y jugo de limón."
+                normalized.contains("toronja fresh") -> "Toronja Fresh no tiene alcohol; lleva refresco de toronja Witi y jugo de limón."
+                normalized.contains("tropical zero") -> "Tropical Zero no tiene alcohol; lleva jugo de naranja y refresco de toronja Witi."
+                normalized.contains("citrus natural") -> "Citrus Natural no tiene alcohol; lleva jugo de naranja y jugo de limón."
+                else -> "Nuestras bombas tienen Vodka, Jugo de naranja, Jugo de limón y Refresco de toronja Witi. ¿De cuál bebida deseas saber la receta?"
             }
             tvVoiceTitle.text = "🧪 INGREDIENTES"
             tvVoiceTitle.setTextColor(ContextCompat.getColor(this, R.color.neon_green))
@@ -485,7 +513,7 @@ class MainActivity : AppCompatActivity() {
 
         // 9. Se detectó la palabra de activación MIA sin orden concreta
         if (hasWakeWord) {
-            val askMsg = "Te escuché decir MÍA. Pídeme una Paloma, Margarita o Tequila Citrus y con gusto te la preparo."
+            val askMsg = "Te escuché decir MÍA. Pídeme un Destornillador, Vodka Toronja Fizz, Tropical Fizz o una opción sin alcohol y con gusto la preparo."
             tvVoiceTitle.text = "MIA: ¿QUÉ DESEAS TOMAR?"
             tvVoiceTitle.setTextColor(ContextCompat.getColor(this, R.color.neon_cyan))
             tvVoiceHint.text = askMsg
@@ -595,11 +623,30 @@ class MainActivity : AppCompatActivity() {
         bottomSheet.show()
     }
 
+    private fun updateCategoryTabStyles() {
+        val cyan = ContextCompat.getColor(this, R.color.neon_cyan)
+        val green = ContextCompat.getColor(this, R.color.neon_green)
+        val dark = ContextCompat.getColor(this, R.color.bg_dark)
+        val inactiveBg = ColorStateList.valueOf(0xFF101B2E.toInt())
+
+        if (!showNonAlcoholicOnly) {
+            btnTabAlcoholic.backgroundTintList = ColorStateList.valueOf(cyan)
+            btnTabAlcoholic.setTextColor(dark)
+            btnTabNonAlcoholic.backgroundTintList = inactiveBg
+            btnTabNonAlcoholic.setTextColor(green)
+        } else {
+            btnTabAlcoholic.backgroundTintList = inactiveBg
+            btnTabAlcoholic.setTextColor(cyan)
+            btnTabNonAlcoholic.backgroundTintList = ColorStateList.valueOf(green)
+            btnTabNonAlcoholic.setTextColor(dark)
+        }
+    }
+
     private fun populateCocktailsMenu() {
         containerCocktails.removeAllViews()
         orderButtons.clear()
         val inflater = LayoutInflater.from(this)
-        val menu = Cocktail.getMenu()
+        val menu = Cocktail.getMenu().filter { it.isAlcoholic == !showNonAlcoholicOnly }
 
         for (cocktail in menu) {
             val itemView = inflater.inflate(R.layout.item_cocktail, containerCocktails, false)
@@ -645,6 +692,7 @@ class MainActivity : AppCompatActivity() {
 
             containerCocktails.addView(itemView)
         }
+        lastRobotState?.let { refreshOrderButtons(it) }
     }
 
     private fun showCocktailOrderSheet(cocktail: Cocktail) {
@@ -749,6 +797,7 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun updateUiState(state: MIAFirebaseManager.DispenserState) {
+        lastRobotState = state
         isRobotOnline = state.isRobotOnline
         currentMachineBusy = state.isBusy
 
@@ -808,6 +857,10 @@ class MainActivity : AppCompatActivity() {
             }
         }
 
+        refreshOrderButtons(state)
+    }
+
+    private fun refreshOrderButtons(state: MIAFirebaseManager.DispenserState) {
         // Indicar visualmente en cada botón si el robot está disponible, ocupado u offline
         val btnLabel: String
         val btnAlpha: Float
@@ -858,7 +911,15 @@ class MainActivity : AppCompatActivity() {
                 if (pinInput.text?.toString()?.trim() == "1234") {
                     Toast.makeText(this, "Cargando calibración actual...", Toast.LENGTH_SHORT).show()
                     firebaseManager.fetchCalibration(lifecycleScope) { cfg ->
-                        showAdminCalibrationDialog(cfg)
+                        if (cfg == null) {
+                            Snackbar.make(
+                                btnEmergencyStop,
+                                "⚠️ Calibración no disponible (sin conexión con el robot). Intenta con internet.",
+                                Snackbar.LENGTH_LONG
+                            ).show()
+                        } else {
+                            showAdminCalibrationDialog(cfg)
+                        }
                     }
                 } else {
                     Snackbar.make(btnEmergencyStop, "🔒 PIN incorrecto", Snackbar.LENGTH_LONG).show()
@@ -904,8 +965,8 @@ class MainActivity : AppCompatActivity() {
         val etCebado = addField("Cebado extra por paso (s)", cfg.cebado)
         val etOv1 = addField("Salida fija Bomba 1 Toronja (s, 0=auto)", cfg.overridePump1)
         val etOv2 = addField("Salida fija Bomba 2 Limón (s, 0=auto)", cfg.overridePump2)
-        val etOv3 = addField("Salida fija Bomba 3 Tequila (s, 0=auto)", cfg.overridePump3)
-        val etOv4 = addField("Salida fija Bomba 4 Licor naranja (s, 0=auto)", cfg.overridePump4)
+        val etOv3 = addField("Salida fija Bomba 3 Vodka (s, 0=auto)", cfg.overridePump3)
+        val etOv4 = addField("Salida fija Bomba 4 Jugo de naranja (s, 0=auto)", cfg.overridePump4)
 
         AlertDialog.Builder(this)
             .setTitle("🔧 Calibración Carro y Bombas")
@@ -957,7 +1018,8 @@ class MainActivity : AppCompatActivity() {
                     overridePump1 = ov1!!,
                     overridePump2 = ov2!!,
                     overridePump3 = ov3!!,
-                    overridePump4 = ov4!!
+                    overridePump4 = ov4!!,
+                    revision = cfg.revision
                 )
                 firebaseManager.saveCalibration(lifecycleScope, updated) { ok ->
                     val msg = if (ok) "✅ Calibración enviada y aplicada al robot" else "❌ Error enviando calibración"

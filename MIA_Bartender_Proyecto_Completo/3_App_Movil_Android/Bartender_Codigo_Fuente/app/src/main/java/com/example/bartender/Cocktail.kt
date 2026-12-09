@@ -9,53 +9,94 @@ data class Cocktail(
     val emoji: String,
     val accentColorHex: String,
     val recipeDetails: String,
-    val badgeNumber: String
+    val badgeNumber: String,
+    val isAlcoholic: Boolean = true
 ) {
     companion object {
         fun getMenu(): List<Cocktail> = listOf(
             Cocktail(
-                id = "paloma",
-                name = "Paloma",
-                subtitle = "Clásico de Jalisco • 6.0 oz (180 mL)",
-                profile = "Cítrico • Refrescante • 180 mL (6.0 oz)",
-                ingredients = "1.5 oz Tequila, 4.0 oz Toronja Witi, 0.5 oz Limón",
+                id = "destornillador",
+                name = "Destornillador",
+                subtitle = "Clásico dulce y frutal • 160 mL",
+                profile = "Dulce • Frutal • Sin gas • 160 mL",
+                ingredients = "40 mL Vodka, 120 mL Jugo de naranja",
+                emoji = "🍊",
+                accentColorHex = "#FF9F1C",
+                recipeDetails = "• 40 mL Vodka\n• 120 mL Jugo de naranja\nTotal aprox.: 160 mL",
+                badgeNumber = "#1",
+                isAlcoholic = true
+            ),
+            Cocktail(
+                id = "vodka_toronja_fizz",
+                name = "Vodka Toronja Fizz",
+                subtitle = "Refrescante y cítrico • 170 mL",
+                profile = "Refrescante • Ácido • Con gas • 170 mL",
+                ingredients = "40 mL Vodka, 120 mL Witi, 10 mL Limón",
                 emoji = "🍹",
-                accentColorHex = "#FF6B8B", // Rosa toronja
-                recipeDetails = "• 45 mL (1.5 oz) Tequila blanco\n• 120 mL (4.0 oz) Refresco de toronja (Witi)\n• 15 mL (0.5 oz) Jugo de limón\nTotal aprox.: 180 mL (6.0 oz)",
-                badgeNumber = "#1"
+                accentColorHex = "#FF6B8B",
+                recipeDetails = "• 40 mL Vodka\n• 120 mL Refresco de toronja (Witi)\n• 10 mL Jugo de limón\nTotal aprox.: 170 mL",
+                badgeNumber = "#2",
+                isAlcoholic = true
             ),
             Cocktail(
-                id = "margarita",
-                name = "Margarita con toronja",
-                subtitle = "Firma cítrica de MIA • 4.7 oz (140 mL)",
-                profile = "Aromático • Equilibrado • 140 mL (4.7 oz)",
-                ingredients = "1.7 oz Tequila, 0.8 oz Licor naranja, 0.7 oz Limón, 1.5 oz Toronja",
+                id = "tropical_fizz",
+                name = "Tropical Fizz",
+                subtitle = "Equilibrado frutal con gas • 180 mL",
+                profile = "Frutal • Dulce • Con gas • 180 mL",
+                ingredients = "40 mL Vodka, 60 mL Naranja, 80 mL Witi",
                 emoji = "🍸",
-                accentColorHex = "#00FF88", // Verde lima neón
-                recipeDetails = "• 50 mL (1.7 oz) Tequila blanco\n• 25 mL (0.8 oz) Licor de naranja\n• 20 mL (0.7 oz) Jugo de limón\n• 45 mL (1.5 oz) Refresco de toronja (Witi)\nTotal aprox.: 140 mL (4.7 oz)",
-                badgeNumber = "#2"
+                accentColorHex = "#FF758F",
+                recipeDetails = "• 40 mL Vodka\n• 60 mL Jugo de naranja\n• 80 mL Refresco de toronja (Witi)\nTotal aprox.: 180 mL",
+                badgeNumber = "#3",
+                isAlcoholic = true
             ),
             Cocktail(
-                id = "tequila_citrus",
-                name = "Tequila Citrus",
-                subtitle = "Punch cítrico directo • 3.3 oz (100 mL)",
-                profile = "Intenso • Seco • 100 mL (3.3 oz)",
-                ingredients = "1.7 oz Tequila, 0.8 oz Limón, 0.8 oz Licor naranja",
+                id = "orange_citrus",
+                name = "Orange Citrus",
+                subtitle = "Cítrico directo sin gas • 155 mL",
+                profile = "Cítrico • Ligeramente ácido • Sin gas • 155 mL",
+                ingredients = "40 mL Vodka, 100 mL Naranja, 15 mL Limón",
                 emoji = "🍋",
-                accentColorHex = "#FFD166", // Amarillo cítrico
-                recipeDetails = "• 50 mL (1.7 oz) Tequila blanco\n• 25 mL (0.8 oz) Jugo de limón\n• 25 mL (0.8 oz) Licor de naranja\nTotal aprox.: 100 mL (3.3 oz)",
-                badgeNumber = "#3"
+                accentColorHex = "#FFD166",
+                recipeDetails = "• 40 mL Vodka\n• 100 mL Jugo de naranja\n• 15 mL Jugo de limón\nTotal aprox.: 155 mL",
+                badgeNumber = "#4",
+                isAlcoholic = true
             ),
             Cocktail(
-                id = "paloma_dulce",
-                name = "Paloma Dulce",
-                subtitle = "Suave y frutal (sin limón) • 6.3 oz (190 mL)",
-                profile = "Dulce • Frutal • 190 mL (6.3 oz)",
-                ingredients = "1.3 oz Tequila, 4.0 oz Toronja Witi, 1.0 oz Licor naranja",
-                emoji = "💖",
-                accentColorHex = "#FF758F", // Rosa frambuesa
-                recipeDetails = "• 40 mL (1.3 oz) Tequila blanco\n• 120 mL (4.0 oz) Refresco de toronja (Witi)\n• 30 mL (1.0 oz) Licor de naranja\nTotal aprox.: 190 mL (6.3 oz)",
-                badgeNumber = "#4"
+                id = "toronja_fresh",
+                name = "Toronja Fresh",
+                subtitle = "Mocktail refrescante sin alcohol • 165 mL",
+                profile = "0% Alcohol • Refrescante • Ácido • 165 mL",
+                ingredients = "150 mL Witi, 15 mL Jugo de limón",
+                emoji = "🥤",
+                accentColorHex = "#00FF88",
+                recipeDetails = "• 150 mL Refresco de toronja (Witi)\n• 15 mL Jugo de limón\nTotal aprox.: 165 mL (Sin alcohol)",
+                badgeNumber = "0% · #5",
+                isAlcoholic = false
+            ),
+            Cocktail(
+                id = "tropical_zero",
+                name = "Tropical Zero",
+                subtitle = "Mocktail dulce con gas • 180 mL",
+                profile = "0% Alcohol • Dulce • Frutal • Con gas • 180 mL",
+                ingredients = "80 mL Jugo de naranja, 100 mL Witi",
+                emoji = "🧃",
+                accentColorHex = "#2EC4B6",
+                recipeDetails = "• 80 mL Jugo de naranja\n• 100 mL Refresco de toronja (Witi)\nTotal aprox.: 180 mL (Sin alcohol)",
+                badgeNumber = "0% · #6",
+                isAlcoholic = false
+            ),
+            Cocktail(
+                id = "citrus_natural",
+                name = "Citrus Natural",
+                subtitle = "Mocktail cítrico sin gas • 160 mL",
+                profile = "0% Alcohol • Frutal • Cítrico • Sin gas • 160 mL",
+                ingredients = "150 mL Jugo de naranja, 10 mL Limón",
+                emoji = "🍊",
+                accentColorHex = "#A8E6CF",
+                recipeDetails = "• 150 mL Jugo de naranja\n• 10 mL Jugo de limón\nTotal aprox.: 160 mL (Sin alcohol)",
+                badgeNumber = "0% · #7",
+                isAlcoholic = false
             )
         )
     }

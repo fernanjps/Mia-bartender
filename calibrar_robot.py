@@ -198,19 +198,7 @@ def run_manual_jog(rc, times_map, config_path=DEFAULT_CONFIG_PATH):
             rc.mover_motor(0, target_sec=0.0)
             continue
         if raw == "home":
-            if rc.hardware_active and rc._in1 and rc._in2:
-                try:
-                    rc._in1.on()
-                    rc._in2.off()
-                    time.sleep(0.4)
-                finally:
-                    rc.detener_motor()
-            else:
-                time.sleep(0.2)
-            rc.current_time_sec = 0.0
-            rc.current_position = 0
-            rc.current_station = 0
-            print("🏠 Contador reiniciado en 0.00s.")
+            rc.homing_tope_y_despegue(left_sec=0.4)
             continue
         if raw in ("g1", "g2", "g3", "g4"):
             idx = int(raw[1])
@@ -259,15 +247,9 @@ def run_manual_jog(rc, times_map, config_path=DEFAULT_CONFIG_PATH):
             continue
 
         delta = max(-4.0, min(delta, 4.0))
-        t_arr = max(0.0, float(getattr(rc, "motor_arranque_seg", 0.0) or 0.0))
-        if rc.current_time_sec <= 0.0 and delta > 0:
-            new_t = round(delta if delta > t_arr else (t_arr + delta), 2)
-        else:
-            new_t = round(rc.current_time_sec + delta, 2)
-            if delta < 0 and new_t <= t_arr:
-                new_t = 0.0
-            else:
-                new_t = max(0.0, new_t)
+        # Compensación de arranque desactivada: movimiento en segundos puros desde origen 0.00s
+        # t_arr = max(0.0, float(getattr(rc, "motor_arranque_seg", 0.0) or 0.0))
+        new_t = round(max(0.0, rc.current_time_sec + delta), 2)
         est_cm = round(new_t / max(0.01, float(config.SEGUNDOS_POR_CM)), 1)
         rc.mover_motor(est_cm, target_sec=new_t)
 

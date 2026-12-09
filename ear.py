@@ -80,6 +80,9 @@ class Ear:
         self.button = None
         self._vosk_model = None
         self._vosk_cmd_rec = None
+        self._vosk_open_rec = None
+        self._vosk_open_lock = threading.Lock()
+        self._google_stt_offline_until = 0.0
         self._pending_inline_cmd = None
 
         self.device_index, self.device_rate = self._find_input_device()
@@ -89,7 +92,7 @@ class Ear:
             return
 
         self.recognizer = sr.Recognizer()
-        self.recognizer.pause_threshold = 1.1
+        self.recognizer.pause_threshold = 0.75
         self.recognizer.dynamic_energy_threshold = False
         self.recognizer.energy_threshold = MIN_ENERGY_THRESHOLD
         self.microphone = sr.Microphone(device_index=self.device_index)
@@ -176,7 +179,8 @@ class Ear:
         try:
             self._vosk_model = VoskModel(VOSK_MODEL_PATH)
             self._vosk_cmd_rec = KaldiRecognizer(self._vosk_model, TARGET_RATE, json.dumps(VOSK_GRAMMAR))
-            print(f"🧠 [EAR] Vosk offline listo en: {VOSK_MODEL_PATH}")
+            self._vosk_open_rec = KaldiRecognizer(self._vosk_model, TARGET_RATE)
+            print(f"🧠 [EAR] Vosk offline listo (vocabulario abierto + comandos) en: {VOSK_MODEL_PATH}")
         except Exception as e:
             self._vosk_model = None
             self._vosk_cmd_rec = None
@@ -302,8 +306,14 @@ class Ear:
             if partial and self._contains_wake_word(partial):
                 cmd = self._extract_command_after_wake(partial)
                 idle_sec = now - state["partial_changed_at"]
-                # Si ya dijo la orden seguida de 'Hey MIA' y pausó >= 0.85s -> disparar directo sin "¿Sí?"
-                if cmd and idle_sec >= 0.85:
+                bare_verbs = {"quiero", "dame", "prepara", "sirve", "ponme", "hazme", "tienes", "puedes"}
+                noise_fragments = {"me", "el", "la", "un", "una", "de", "que"}
+                cmd_norm = self._normalize(cmd) if cmd else ""
+                if cmd_norm in noise_fragments:
+                    cmd = None
+                needed_idle = 1.45 if cmd_norm in bare_verbs else 0.85
+                # Si ya dijo la orden seguida de 'Hey MIA' y pausó -> disparar directo sin "¿Sí?"
+                if cmd and idle_sec >= needed_idle:
                     self._pending_inline_cmd = cmd
                     state["last_partial"] = ""
                     return True, partial
@@ -352,19 +362,24 @@ class Ear:
         for p in sorted(WAKE_PHRASES, key=len, reverse=True):
             idx = t.find(self._normalize(p))
             if idx != -1:
-                cmd = text[idx + len(p):].strip(" ,.")
+                cmd = text[idx + len(p):].replace("[unk]", " ").strip(" ,.")
+                cmd = " ".join(cmd.split())
                 return cmd or None
         return None
 
     def _transcribe_vosk_offline(self, audio):
-        """Transcribe AudioData en 100% offline usando el modelo Vosk local."""
+        """Transcribe AudioData en 100% offline con vocabulario abierto usando el modelo Vosk local."""
         if self._vosk_model is None:
             return None
         try:
-            rec = KaldiRecognizer(self._vosk_model, TARGET_RATE, json.dumps(VOSK_GRAMMAR))
-            raw_pcm = audio.get_raw_data(convert_rate=TARGET_RATE, convert_width=2)
-            rec.AcceptWaveform(raw_pcm)
-            text = json.loads(rec.FinalResult()).get("text", "").strip()
+            with self._vosk_open_lock:
+                if self._vosk_open_rec is None:
+                    self._vosk_open_rec = KaldiRecognizer(self._vosk_model, TARGET_RATE)
+                else:
+                    self._vosk_open_rec.Reset()
+                raw_pcm = audio.get_raw_data(convert_rate=TARGET_RATE, convert_width=2)
+                self._vosk_open_rec.AcceptWaveform(raw_pcm)
+                text = json.loads(self._vosk_open_rec.FinalResult()).get("text", "").strip()
             if text:
                 print(f"📴 [EAR-OFFLINE Vosk] Transcripción: '{text}'")
             return text or None
@@ -373,6 +388,8 @@ class Ear:
             return None
 
     def _transcribe(self, audio):
+        if time.time() < self._google_stt_offline_until:
+            return self._transcribe_vosk_offline(audio)
         try:
             return self.recognizer.recognize_google(audio, language=STT_LANGUAGE).strip()
         except sr.UnknownValueError:
@@ -381,11 +398,11 @@ class Ear:
                 return offline_text
             return None
         except Exception as e:
-            print(f"⚠️ [EAR] Google STT no disponible ({e}). Usando respaldo Vosk offline...")
+            self._google_stt_offline_until = time.time() + 45.0
+            print(f"⚠️ [EAR] Google STT sin conexión ({e}). Usando Vosk offline directo por 45s...")
             offline_text = self._transcribe_vosk_offline(audio)
             if offline_text:
                 return offline_text
-            time.sleep(1)
             return None
 
     # ------------------------------------------------------------------
@@ -430,7 +447,7 @@ class Ear:
         t0 = time.time()
         while self._is_muted() and time.time() - t0 < 3:
             time.sleep(0.05)
-        time.sleep(1.1)
+        time.sleep(0.45)
 
         print("🟢 [EAR] Escuchando comando...")
         self.is_activated = True

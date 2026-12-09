@@ -20,6 +20,16 @@ from config import (
     DESCONTAR_INVENTARIO, BOMBAS_CONFIG, RECETAS_COCTELES, REQUIRE_CUP_SENSOR,
     GPIO_LIMIT_SWITCH, GPIO_CUP_SENSOR
 )
+try:
+    from config import CALIBRATION_REVISION
+except ImportError:
+    CALIBRATION_REVISION = 1
+try:
+    from config import MOTOR_TOPE_EXTRA_SEG, MOTOR_DESPEGUE_TOPE_SEG, MOTOR_PRE_PEDIDO_TOPE_SEG
+except ImportError:
+    MOTOR_TOPE_EXTRA_SEG = 0.25
+    MOTOR_DESPEGUE_TOPE_SEG = 0.10
+    MOTOR_PRE_PEDIDO_TOPE_SEG = 0.25
 
 # Intentar importar gpiozero (Bookworm / Raspberry Pi 5)
 try:
@@ -40,15 +50,18 @@ class RobotControl:
         self.current_time_sec = 0.0  # Posición acumulada del riel en segundos desde 0 cm
         self.current_station = 0  # 0=origen, 1..4=pico calibrado, None=posición libre
         self._needs_homing = True
-        self.motor_arranque_seg = max(0.0, float(MOTOR_ARRANQUE_SEG or 0.0))
-        self.motor_factor_retroceso = max(0.5, min(1.5, float(MOTOR_FACTOR_RETROCESO or 1.0)))
-        self.motor_compensacion_peso_100ml = max(0.0, min(0.4, float(MOTOR_COMPENSACION_PESO_POR_100ML or 0.0)))
+        self._homed_at_launch = False
+        # Compensadores desactivados en ejecución: se conservan atributos en 0.0/1.0 por compatibilidad con Admin/Firebase
+        self.motor_arranque_seg = 0.0
+        self.motor_factor_retroceso = 1.0
+        self.motor_compensacion_peso_100ml = 0.0
         self.current_liquid_ml = 0.0
         self.motor_tramos_seg = dict(MOTOR_TRAMOS_SEG or {})
         self.bombas_tiempo_motor_seg = dict(BOMBAS_TIEMPO_MOTOR_SEG or {})
         self.bombas_ml_por_segundo = max(0.5, float(BOMBAS_ML_POR_SEGUNDO or 15.0))
         self.bomba_segundos_cebado = max(0.0, float(BOMBA_SEGUNDOS_CEBADO or 0.0))
         self.bombas_segundos_override = dict(BOMBAS_SEGUNDOS_OVERRIDE or {})
+        self.calibration_revision = max(1, int(CALIBRATION_REVISION or 1))
         self.current_drink = None
         self.current_step_index = 0
         self.total_steps = 0
@@ -113,6 +126,7 @@ class RobotControl:
         """Parada de emergencia inmediata (corta motor y todas las bombas en <100ms)."""
         self._emergency_abort = True
         self._needs_homing = True
+        self._homed_at_launch = False
         self.detener_motor()
         for pump_key, pump in self.pumps.items():
             try:
@@ -122,12 +136,15 @@ class RobotControl:
         print("🛑 [ROBOT] ¡PARADA DE EMERGENCIA ACTIVADA! Motor y bombas detenidos.")
 
     def _interruptible_sleep(self, duration):
-        """Duerme en intervalos de 50ms para permitir corte inmediato por parada de emergencia."""
-        end_time = time.time() + max(0.0, duration)
-        while time.time() < end_time:
+        """Duerme usando reloj monotónico en intervalos de 50ms para evitar saltos NTP y permitir corte de emergencia."""
+        end_time = time.monotonic() + max(0.0, duration)
+        while True:
+            remaining = end_time - time.monotonic()
+            if remaining <= 0.0:
+                break
             if self._emergency_abort:
                 return False
-            time.sleep(min(0.05, end_time - time.time()))
+            time.sleep(min(0.05, remaining))
         return not self._emergency_abort
 
     def deduct_inventory_ml(self, steps):
@@ -170,12 +187,54 @@ class RobotControl:
                 print(f"❌ [ROBOT] Error deteniendo motor: {e}")
 
     def _effective_travel_sec(self, logical_sec: float) -> float:
-        """Convierte tiempo acumulado desde origen (incluye 1 arranque) a tiempo neto de recorrido."""
+        """Devuelve segundos puros de recorrido (compensación de arranque comentada/desactivada)."""
         t = max(0.0, float(logical_sec))
-        if t <= 0.0:
-            return 0.0
-        t_arr = max(0.0, float(self.motor_arranque_seg or 0.0))
-        return max(0.0, t - t_arr)
+        # t_arr = max(0.0, float(self.motor_arranque_seg or 0.0))
+        # return max(0.0, t - t_arr)
+        return t
+
+    def homing_tope_y_despegue(self, left_sec=None):
+        """Lleva el carro al tope físico izquierdo (0) y luego avanza 0.10s para fijar el punto de arranque exacto."""
+        dur_left = max(0.05, float(MOTOR_PRE_PEDIDO_TOPE_SEG if left_sec is None else left_sec))
+        dur_despegue = max(0.0, float(MOTOR_DESPEGUE_TOPE_SEG or 0.10))
+        print(f"🏠 [ROBOT-TOPE] Asentando en tope izquierdo 0 ({dur_left:.2f}s) + despegue ({dur_despegue:.2f}s)...")
+        if self.hardware_active and self._in1 and self._in2:
+            try:
+                self._in1.on()
+                self._in2.off()
+                if self._ena is not None:
+                    self._ena.value = MOTOR_VELOCIDAD
+                ok = self._interruptible_sleep(dur_left)
+                self.detener_motor()
+                if not ok or self._emergency_abort:
+                    return False
+                if dur_despegue > 0.0:
+                    if not self._interruptible_sleep(0.15):
+                        return False
+                    self._in1.off()
+                    self._in2.on()
+                    if self._ena is not None:
+                        self._ena.value = MOTOR_VELOCIDAD
+                    ok2 = self._interruptible_sleep(dur_despegue)
+                    self.detener_motor()
+                    if not ok2 or self._emergency_abort:
+                        return False
+            except Exception as e:
+                print(f"❌ [ROBOT-TOPE] Error asentando origen: {e}")
+                self.detener_motor()
+                return False
+        else:
+            self._interruptible_sleep(min(dur_left + dur_despegue, 0.3))
+
+        if self._emergency_abort:
+            return False
+        self.current_position = 0
+        self.current_time_sec = 0.0
+        self.current_station = 0
+        self._homed_at_launch = True
+        self._needs_homing = False
+        print(f"🏠 [ROBOT-TOPE] Carro listo en arranque 0.00s (tras tope + {dur_despegue:.2f}s).")
+        return True
 
     def _resolve_station_id(self, target_cm, target_sec=None):
         """Identifica la estación (0 en origen, 1..4 en pico, None en posición libre)."""
@@ -238,43 +297,39 @@ class RobotControl:
                 if target_cm == 0:
                     self.current_time_sec = 0.0
                 return True
-            target_t = (eff_target + t_arr) if eff_target > 0.0 else 0.0
+            target_t = eff_target if eff_target > 0.0 else 0.0
 
-        factor_ret = max(0.5, min(1.5, float(getattr(self, "motor_factor_retroceso", 1.0) or 1.0)))
-        liquid_ml = max(0.0, float(getattr(self, "current_liquid_ml", 0.0) or 0.0))
-        peso_k = max(0.0, min(0.4, float(getattr(self, "motor_compensacion_peso_100ml", 0.0) or 0.0)))
-        # Aplicar compensación de peso líquido solo al avanzar hacia Bomba 3 o 4 (donde ya pesa lo llenado en 1 y 2)
-        # y al regresar a 0 cm con el vaso lleno; no alterar 0->1, 0->2 ni 1->2.
-        if liquid_ml > 0.0 and (target_station in (3, 4) or delta_eff < 0):
-            load_factor = 1.0 + (liquid_ml / 100.0) * peso_k
-        else:
-            load_factor = 1.0
+        # --- Compensadores anteriores comentados/desactivados (solo segundos puros) ---
+        # t_arr = max(0.0, float(getattr(self, "motor_arranque_seg", 0.0) or 0.0))
+        # factor_ret = max(0.5, min(1.5, float(getattr(self, "motor_factor_retroceso", 1.0) or 1.0)))
+        # liquid_ml = max(0.0, float(getattr(self, "current_liquid_ml", 0.0) or 0.0))
+        # peso_k = max(0.0, min(0.4, float(getattr(self, "motor_compensacion_peso_100ml", 0.0) or 0.0)))
+        # if liquid_ml > 0.0 and (target_station in (3, 4) or delta_eff < 0):
+        #     load_factor = 1.0 + (liquid_ml / 100.0) * peso_k
+        # else:
+        #     load_factor = 1.0
+        # travel_time = abs(delta_eff) * factor_ret * load_factor if delta_eff < 0 else abs(delta_eff) * load_factor
+        # tiempo_movimiento = travel_time + t_arr
 
-        travel_time = abs(delta_eff) * factor_ret * load_factor if delta_eff < 0 else abs(delta_eff) * load_factor
-        tiempo_movimiento = travel_time + t_arr
-        peso_tag = f" x{load_factor:.2f} peso({liquid_ml:.0f}mL)" if load_factor > 1.005 else ""
-        if delta_eff < 0 and abs(factor_ret - 1.0) >= 0.005:
-            if t_arr > 0.0:
-                print(
-                    f"⚙️ [ROBOT-MOTOR] Moviendo de {self.current_position}cm ({self.current_time_sec:.2f}s) "
-                    f"a {target_cm}cm ({abs(delta_eff):.2f}s x{factor_ret:.2f} ret.{peso_tag} + {t_arr:.2f}s arranque = {tiempo_movimiento:.2f}s)..."
-                )
-            else:
-                print(
-                    f"⚙️ [ROBOT-MOTOR] Moviendo de {self.current_position}cm ({self.current_time_sec:.2f}s) "
-                    f"a {target_cm}cm ({abs(delta_eff):.2f}s x{factor_ret:.2f} ret.{peso_tag} = {tiempo_movimiento:.2f}s)..."
-                )
-        elif t_arr > 0.0:
+        is_return_zero = (target_cm == 0 or (target_sec is not None and float(target_sec) == 0.0))
+        extra_tope = max(0.0, float(MOTOR_TOPE_EXTRA_SEG or 0.0)) if (is_return_zero and delta_eff < 0) else 0.0
+        despegue_seg = max(0.0, float(MOTOR_DESPEGUE_TOPE_SEG or 0.0)) if is_return_zero else 0.0
+        tiempo_movimiento = abs(delta_eff) + extra_tope
+
+        if is_return_zero:
+            self._homed_at_launch = False
             print(
-                f"⚙️ [ROBOT-MOTOR] Moviendo de {self.current_position}cm ({self.current_time_sec:.2f}s) "
-                f"a {target_cm}cm ({abs(delta_eff):.2f}s{peso_tag} + {t_arr:.2f}s arranque = {tiempo_movimiento:.2f}s)..."
+                f"⚙️ [ROBOT-MOTOR] Regresando a tope 0 desde {self.current_position}cm ({self.current_time_sec:.2f}s): "
+                f"{abs(delta_eff):.2f}s + {extra_tope:.2f}s tope = {tiempo_movimiento:.2f}s (luego +{despegue_seg:.2f}s arranque)..."
             )
         else:
+            self._homed_at_launch = False
             print(
                 f"⚙️ [ROBOT-MOTOR] Moviendo de {self.current_position}cm ({self.current_time_sec:.2f}s) "
-                f"a {target_cm}cm ({tiempo_movimiento:.2f}s{peso_tag})..."
+                f"a {target_cm}cm ({tiempo_movimiento:.2f}s puros)..."
             )
 
+        t0_move = time.monotonic()
         if self.hardware_active and self._in1 and self._in2:
             try:
                 if delta_eff > 0:
@@ -282,22 +337,41 @@ class RobotControl:
                     self._in1.off()
                     self._in2.on()
                 else:
-                    # Atrás (Izquierda / regreso a origen 0 cm)
+                    # Atrás (Izquierda / regreso a tope físico 0 cm)
                     self._in1.on()
                     self._in2.off()
 
                 if self._ena is not None:
                     self._ena.value = MOTOR_VELOCIDAD
                 if target_cm == 0 and delta_eff < 0 and self._limit_switch is not None:
-                    # Homing con final de carrera en pasos de 20 ms
-                    end_time = time.time() + max(0.0, tiempo_movimiento * 1.25)
-                    while time.time() < end_time and not self._emergency_abort:
+                    # Homing con final de carrera en pasos de 20 ms usando reloj monotónico
+                    hit_switch = False
+                    end_time = time.monotonic() + max(0.0, tiempo_movimiento * 1.25)
+                    while time.monotonic() < end_time and not self._emergency_abort:
                         if self._limit_switch.is_pressed:
+                            hit_switch = True
                             break
                         time.sleep(0.02)
+                    self.detener_motor()
+                    if not hit_switch and not self._emergency_abort:
+                        self._needs_homing = True
+                        self.current_station = None
+                        print("❌ [ROBOT-MOTOR] Regreso a 0 cm no confirmó final de carrera en tiempo límite.")
+                        return False
                 else:
                     self._interruptible_sleep(tiempo_movimiento)
-                self.detener_motor()
+                    self.detener_motor()
+
+                # Tras tocar el tope físico 0, avanzar 0.10s a la derecha como punto de arranque fijo
+                if is_return_zero and despegue_seg > 0.0 and not self._emergency_abort:
+                    if not self._interruptible_sleep(0.15):
+                        return False
+                    self._in1.off()
+                    self._in2.on()
+                    if self._ena is not None:
+                        self._ena.value = MOTOR_VELOCIDAD
+                    self._interruptible_sleep(despegue_seg)
+                    self.detener_motor()
             except Exception as e:
                 print(f"❌ [ROBOT] Error en movimiento de motor: {e}")
                 self.detener_motor()
@@ -305,14 +379,20 @@ class RobotControl:
         else:
             # Simulación
             self._interruptible_sleep(min(tiempo_movimiento, 1.0))
+            if is_return_zero and despegue_seg > 0.0 and not self._emergency_abort:
+                self._interruptible_sleep(min(despegue_seg, 0.2))
 
         if self._emergency_abort:
             return False
 
+        t_real = time.monotonic() - t0_move
         self.current_position = target_cm
         self.current_time_sec = target_t
         self.current_station = target_station
-        print(f"⚙️ [ROBOT-MOTOR] Carro en posición {self.current_position}cm ({self.current_time_sec:.2f}s).")
+        if is_return_zero:
+            self._homed_at_launch = True
+            self._needs_homing = False
+        print(f"⚙️ [ROBOT-MOTOR] Carro en posición {self.current_position}cm ({self.current_time_sec:.2f}s | real={t_real:.2f}s).")
         return True
 
     def activar_bomba(self, pump_key, amount_ml):
@@ -430,8 +510,8 @@ class RobotControl:
                 if self._ena is not None:
                     self._ena.value = MOTOR_VELOCIDAD
                 if self._limit_switch is not None:
-                    end_time = time.time() + dur
-                    while time.time() < end_time and not self._emergency_abort:
+                    end_time = time.monotonic() + dur
+                    while time.monotonic() < end_time and not self._emergency_abort:
                         if self._limit_switch.is_pressed:
                             hit_switch = True
                             break
@@ -511,6 +591,7 @@ class RobotControl:
                 "motor_compensacion_peso_100ml": round(float(self.motor_compensacion_peso_100ml), 3),
                 "bombas_ml_por_segundo": round(float(self.bombas_ml_por_segundo), 3),
                 "bomba_segundos_cebado": round(float(self.bomba_segundos_cebado), 3),
+                "revision": int(self.calibration_revision),
             }
 
     def apply_calibration(self, data: dict, persist: bool = True) -> dict:
@@ -550,6 +631,8 @@ class RobotControl:
             if "bomba_segundos_cebado" in data:
                 self.bomba_segundos_cebado = self._clamp_float(data["bomba_segundos_cebado"], 0.0, 5.0, self.bomba_segundos_cebado)
 
+            self.calibration_revision += 1
+
             # Mantener módulo config sincronizado en memoria
             import config as _cfg
             _cfg.MOTOR_TRAMOS_SEG.update(self.motor_tramos_seg)
@@ -560,6 +643,7 @@ class RobotControl:
             _cfg.MOTOR_COMPENSACION_PESO_POR_100ML = self.motor_compensacion_peso_100ml
             _cfg.BOMBAS_ML_POR_SEGUNDO = self.bombas_ml_por_segundo
             _cfg.BOMBA_SEGUNDOS_CEBADO = self.bomba_segundos_cebado
+            _cfg.CALIBRATION_REVISION = self.calibration_revision
 
         cal = self.get_calibration()
         if persist:
@@ -585,6 +669,7 @@ class RobotControl:
                 "MOTOR_COMPENSACION_PESO_POR_100ML": cal["motor_compensacion_peso_100ml"],
                 "BOMBAS_ML_POR_SEGUNDO": cal["bombas_ml_por_segundo"],
                 "BOMBA_SEGUNDOS_CEBADO": cal["bomba_segundos_cebado"],
+                "CALIBRATION_REVISION": cal["revision"],
             }
             for var_name, val in scalars.items():
                 content = re.sub(
@@ -638,6 +723,7 @@ class RobotControl:
             self._emergency_abort = False
 
         try:
+            cal_snapshot = self.get_calibration()
             trago = dispense_data.get("trago", "Bebida")
             self.current_drink = trago
             steps = dispense_data.get("steps", [])
@@ -651,7 +737,7 @@ class RobotControl:
                 return False
 
             print(f"\n🍹 ==================================================")
-            print(f"🍹 [DISPENSADOR] Iniciando preparación de '{trago}' ({len(steps)} pasos)")
+            print(f"🍹 [DISPENSADOR] Iniciando preparación de '{trago}' ({len(steps)} pasos | rev={cal_snapshot.get('revision', 1)})")
             print(f"🍹 ==================================================")
 
             # Ordenar los pasos por estación/tiempo para minimizar desplazamientos innecesarios
@@ -669,6 +755,9 @@ class RobotControl:
                     return False
             elif self.current_position != 0 or self.current_time_sec > 0.01:
                 if not self.mover_motor(0, target_sec=0.0):
+                    return False
+            elif not self._homed_at_launch:
+                if not self.homing_tope_y_despegue():
                     return False
 
             for idx, step in enumerate(steps_sorted, 1):
@@ -731,8 +820,53 @@ class RobotControl:
             with self._lock:
                 self.is_busy = False
 
+    LEGACY_DRINK_ALIASES = {
+        "1": "Destornillador",
+        "bebida 1": "Destornillador",
+        "paloma": "Destornillador",
+        "destornillador": "Destornillador",
+        "screwdriver": "Destornillador",
+        "2": "Vodka Toronja Fizz",
+        "bebida 2": "Vodka Toronja Fizz",
+        "margarita con toronja": "Vodka Toronja Fizz",
+        "margarita": "Vodka Toronja Fizz",
+        "vodka toronja fizz": "Vodka Toronja Fizz",
+        "toronja fizz": "Vodka Toronja Fizz",
+        "3": "Tropical Fizz",
+        "bebida 3": "Tropical Fizz",
+        "tequila citrus": "Tropical Fizz",
+        "tropical fizz": "Tropical Fizz",
+        "4": "Orange Citrus",
+        "bebida 4": "Orange Citrus",
+        "paloma dulce": "Orange Citrus",
+        "orange citrus": "Orange Citrus",
+        "5": "Toronja Fresh",
+        "bebida 5": "Toronja Fresh",
+        "toronja fresh": "Toronja Fresh",
+        "6": "Tropical Zero",
+        "bebida 6": "Tropical Zero",
+        "tropical zero": "Tropical Zero",
+        "7": "Citrus Natural",
+        "bebida 7": "Citrus Natural",
+        "citrus natural": "Citrus Natural",
+    }
+
+    def canonical_drink_name(self, drink_name):
+        """Normaliza nombres heredados o números ('1'..'6', 'Paloma', 'Kamikaze') al nombre oficial del catálogo."""
+        raw = (drink_name or "").strip()
+        if not raw:
+            return raw
+        key = "".join(c for c in unicodedata.normalize("NFD", raw) if unicodedata.category(c) != "Mn").lower().strip()
+        if key in self.LEGACY_DRINK_ALIASES:
+            return self.LEGACY_DRINK_ALIASES[key]
+        for alias, canonical in sorted(self.LEGACY_DRINK_ALIASES.items(), key=lambda kv: len(kv[0]), reverse=True):
+            if len(alias) >= 5 and alias in key:
+                return canonical
+        return raw
+
     def _resolve_steps_for_drink(self, drink_name):
         """Resuelve los pasos de bomba y posición para un trago a partir de BOMBAS_CONFIG y RECETAS_COCTELES."""
+        drink_name = self.canonical_drink_name(drink_name)
         def clean(s):
             return "".join(c for c in unicodedata.normalize('NFD', s or '') if unicodedata.category(c) != 'Mn').lower().strip()
 

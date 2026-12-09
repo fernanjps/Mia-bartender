@@ -217,6 +217,8 @@ def handle_admin_emergency_stop():
         if pin_err:
             return pin_err
 
+    if hasattr(mia, "clear_order_queue"):
+        mia.clear_order_queue()
     mia.robot.emergency_stop()
     if getattr(mia, "voice", None):
         mia.voice.clear_queue()
@@ -359,6 +361,8 @@ def handle_iot_telemetry():
 
     data = request.get_json(silent=True) or {}
     if data.get("emergency") or data.get("emergencia"):
+        if hasattr(mia, "clear_order_queue"):
+            mia.clear_order_queue()
         mia.robot.emergency_stop()
         mia.voice.clear_queue()
         socketio.emit('stop_audio')
@@ -442,11 +446,8 @@ def handle_text_command(data):
 @socketio.on('kiosk_order')
 @socketio.on('order_drink')
 def handle_kiosk_order(data):
-    """Pedido táctil directo desde el menú HTML usando la misma resolución de pasos y calibración que App/Voz."""
+    """Pedido táctil directo desde el menú HTML encolado en la cola única FIFO."""
     if not mia or not isinstance(data, dict):
-        return
-    if mia.robot.is_busy:
-        socketio.emit('state_update', {'state': 'preparing_drink', 'text': mia.robot.current_drink or 'otra bebida'})
         return
 
     drink = str(data.get("drink", "")).strip()
@@ -469,7 +470,13 @@ def handle_kiosk_order(data):
     print(f"🖥️ [KIOSK] Pedido táctil directo: '{drink}' ({len(steps)} pasos)")
     mia.voice.clear_queue()
     socketio.emit('stop_audio')
-    if mia._start_dispense({"trago": drink, "steps": steps}):
+    ok, q_status = mia.enqueue_dispense({"trago": drink, "steps": steps}, source="kiosk")
+    if not ok:
+        mia.voice.speak_async("La cola de pedidos está llena, espera un momento por favor.")
+        return
+    if q_status == "queued":
+        mia.voice.speak_async(f"Estoy terminando otra bebida, dejé tu {drink} en cola.")
+    else:
         mia.set_state("preparing_drink", drink)
         mia.voice.speak_async(f"¡Con gusto! Ya estoy preparando tu {drink}.")
 

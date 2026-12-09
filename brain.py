@@ -138,15 +138,15 @@ MEMORY_KEYWORDS = [
 # (clave, palabras_disparadoras, subcadenas_en_ingredientes, nombre_es, nombre_en)
 ALLERGEN_DEFINITIONS = [
     ("alcohol", ["alcohol", "embarazo", "embarazada", "pregnant", "pregnancy", "destilado", "licor"],
-     ["tequila", "licor"], "alcohol", "alcohol"),
+     ["vodka", "licor"], "alcohol", "alcohol"),
     ("citricos", ["citrico", "citricos", "citrus"],
      ["toronja", "limon", "naranja"], "cítricos", "citrus"),
     ("toronja", ["toronja", "grapefruit", "witi", "pomelo"],
      ["toronja"], "toronja", "grapefruit"),
     ("limon", ["limon", "lemon", "lime", "lima"],
      ["limon"], "limón", "lemon"),
-    ("tequila", ["tequila", "agave"],
-     ["tequila"], "tequila", "tequila"),
+    ("vodka", ["vodka"],
+     ["vodka"], "vodka", "vodka"),
     ("naranja", ["naranja", "orange", "triple sec"],
      ["naranja"], "naranja", "orange"),
 ]
@@ -169,6 +169,7 @@ SLOT_NUMBER_MAP = {
     "4": 4, "cuatro": 4, "cuarto": 4, "cuarta": 4, "four": 4, "fourth": 4, "4th": 4,
     "5": 5, "cinco": 5, "quinto": 5, "quinta": 5, "five": 5, "fifth": 5, "5th": 5,
     "6": 6, "seis": 6, "sexto": 6, "sexta": 6, "six": 6, "sixth": 6, "6th": 6,
+    "7": 7, "siete": 7, "septimo": 7, "septima": 7, "seven": 7, "seventh": 7, "7th": 7,
 }
 
 # Frases repetitivas ("otro igual", "lo mismo")
@@ -382,7 +383,7 @@ class Brain:
         return menu
 
     def _menu_prompt(self):
-        lines = ["MENÚ DISPONIBLE EN BARRA (lo único que puedes preparar ahora mismo):"]
+        lines = ["MENÚ REAL DISPONIBLE EN BARRA (solo existen estas 7 bebidas y estos ingredientes en la barra):"]
         all_drinks = self.get_menu(only_available=False)
         avail = [d for d in all_drinks if d.get("available")]
         unavailable = [d for d in all_drinks if not d.get("available")]
@@ -390,10 +391,26 @@ class Brain:
             lines.append("- Ningún cóctel disponible actualmente por falta de stock.")
         else:
             for d in avail:
-                lines.append(f"- Opción {d['id']}: {d['nombre']} ({', '.join(d['ingredientes'])})")
+                ings = ", ".join(d["ingredientes"])
+                alcohol_tag = " [sin alcohol]" if not any(x in _clean(ings) for x in ("vodka", "licor")) else ""
+                lines.append(f"- {d['nombre']}{alcohol_tag}: {ings}")
         if unavailable:
             unavail_str = "; ".join(f"{d['nombre']} (falta {', '.join(d['missing'])})" for d in unavailable)
             lines.append(f"NO DISPONIBLES HOY: {unavail_str}")
+
+        inv = self._load_inventory() or {}
+        bombas = inv.get("bombas", {})
+        pump_parts = []
+        for idx in range(1, 5):
+            key = f"pump_{idx}"
+            b = bombas.get(key) or BOMBAS_CONFIG.get(key)
+            if b:
+                ing = b.get("ingrediente", f"Bomba {idx}")
+                is_ok = bool(b.get("disponible", True)) and b.get("ml_restantes", 1) > 0
+                status = "disponible" if is_ok else "agotado"
+                pump_parts.append(f"{ing} [{status}]")
+        if pump_parts:
+            lines.append("INGREDIENTES CARGADOS EN BOMBAS: " + ", ".join(pump_parts))
         return "\n".join(lines)
 
     def _menu_sentence(self):
@@ -590,12 +607,12 @@ class Brain:
         if not matched_keys:
             if is_en:
                 return (
-                    "I can't verify unlisted ingredients blindly. Our bar uses only tequila, grapefruit soda, "
-                    "lemon juice, and orange liqueur; please confirm if any of those affect you."
+                    "I can't verify unlisted ingredients blindly. Our bar uses only vodka, grapefruit soda, "
+                    "lemon juice, and orange juice; please confirm if any of those affect you."
                 )
             return (
                 "Por seguridad no recomiendo bebidas si el alérgeno no está en mi catálogo. En esta barra solo "
-                "usamos tequila, refresco de toronja, jugo de limón y licor de naranja; dime si alguno te hace daño."
+                "usamos vodka, refresco de toronja, jugo de limón y jugo de naranja; dime si alguno te hace daño."
             )
 
         if self.memory:
@@ -655,6 +672,9 @@ class Brain:
     def _check_ingredient_query(self, user_input):
         """Detecta consultas de qué tragos llevan un ingrediente específico ('¿qué tragos tienen limón?')."""
         t = _clean(user_input)
+        # Si el usuario pregunta por un cóctel específico ('qué lleva el tequila citrus'), dejar que lo responda el detalle de receta
+        if self._match_drink(t):
+            return None
         query_kw = [
             "que tragos tienen", "que bebidas tienen", "que tiene", "que lleva",
             "cuales tienen", "cuales llevan", "que cocteles tienen", "cuales son con",
@@ -748,7 +768,7 @@ class Brain:
 
         is_en = is_english_text(user_input)
         avail = self.get_menu(only_available=True)
-        featured = avail[0]["nombre"] if avail else "Paloma"
+        featured = avail[0]["nombre"] if avail else "Bebida 1"
         if is_en:
             return f"For safety and glass capacity, I only pour standard single-glass servings (4 to 7 oz). Would you like a regular {featured} instead?"
         return f"Por seguridad y capacidad del vaso, solo sirvo porciones estándar de un vaso (entre 4 y 7 onzas). ¿Te preparo una {featured} tamaño normal?"
@@ -803,6 +823,118 @@ class Brain:
         if is_en:
             return f"I haven't served any drinks yet in this session, so you can be the first! I recommend trying {sug}."
         return f"Todavía no sirvo tragos en esta jornada, ¡puedes estrenar la barra! Te recomiendo empezar con {sug}."
+
+    def _check_off_menu_drink(self, user_input):
+        """Responde de forma determinista cuando piden o preguntan por una bebida que NO está en el menú."""
+        t = _clean(user_input)
+        off_menu_items = [
+            ("mojito", "mojito", "mojito"),
+            ("pina colada", "piña colada", "piña colada"),
+            ("cuba libre", "cuba libre", "cuba libre"),
+            ("gin tonic", "gin tonic", "gin and tonic"),
+            ("ginebra", "ginebra", "gin"),
+            ("caipirinha", "caipiriña", "caipirinha"),
+            ("caipirina", "caipiriña", "caipirinha"),
+            ("daiquiri", "daiquirí", "daiquiri"),
+            ("cosmopolitan", "cosmopolitan", "cosmopolitan"),
+            ("negroni", "negroni", "negroni"),
+            ("martini", "martini", "martini"),
+            ("michelada", "michelada", "michelada"),
+            ("cerveza", "cerveza", "beer"),
+            ("beer", "cerveza", "beer"),
+            ("whisky", "whisky", "whiskey"),
+            ("whiskey", "whisky", "whiskey"),
+            ("vodka", "vodka", "vodka"),
+            ("ron", "ron", "rum"),
+            ("rum", "ron", "rum"),
+            ("vino", "vino", "wine"),
+            ("wine", "vino", "wine"),
+            ("mezcal", "mezcal", "mezcal"),
+            ("fernet", "fernet", "fernet"),
+            ("sangria", "sangría", "sangria"),
+            ("spritz", "spritz", "spritz"),
+            ("bloody mary", "bloody mary", "bloody mary"),
+            ("long island", "long island", "long island"),
+            ("sex on the beach", "sex on the beach", "sex on the beach"),
+            ("coca cola", "coca cola", "coke"),
+            ("coca", "coca cola", "coke"),
+            ("pepsi", "pepsi", "pepsi"),
+            ("cafe", "café", "coffee"),
+            ("coffee", "café", "coffee"),
+            ("agua", "agua", "water"),
+            ("water", "agua", "water"),
+        ]
+        matched_es, matched_en = None, None
+        for key, label_es, label_en in off_menu_items:
+            if re.search(rf"\b{re.escape(key)}\b", t):
+                matched_es, matched_en = label_es, label_en
+                break
+        if not matched_es:
+            return None
+
+        is_en = is_english_text(user_input)
+        avail = [d["nombre"] for d in self.get_menu(only_available=True)]
+        if is_en:
+            if avail:
+                opts = ", ".join(avail[:-1]) + " or " + avail[-1] if len(avail) > 1 else avail[0]
+                return f"I don't have {matched_en} at my bar, but I can make you {opts}. Which one would you like?"
+            return f"I don't have {matched_en} on my menu right now."
+
+        if avail:
+            opts = ", ".join(avail[:-1]) + " o " + avail[-1] if len(avail) > 1 else avail[0]
+            return f"No tengo {matched_es} en mi barra, pero sí te puedo preparar {opts}. ¿Cuál te gustaría probar?"
+        return f"No tengo {matched_es} en mi menú actual."
+
+    def _check_recurrent_bar_topics(self, user_input):
+        """Solo responde determinísticamente datos exactos de barra (órdenes incompletas, receta exacta e inventario real).
+        El resto (saludos, recomendaciones, chistes, charla libre) fluye directo al LLM qwen2.5:1.5b."""
+        t = _clean(user_input)
+        if not t:
+            return None
+        is_en = is_english_text(user_input)
+        avail = self.get_menu(only_available=True)
+
+        # 1) Comando incompleto suelto ("quiero", "dame", "prepara", "sirve")
+        if t in {"quiero", "dame", "deme", "prepara", "preparame", "sirve", "sirveme", "ponme", "hazme", "dame una bebida", "quiero una bebida", "quiero un trago", "dame un trago", "prepara una bebida"}:
+            names = [d["nombre"] for d in avail]
+            if is_en:
+                opts = ", ".join(names) if names else "Bebida 1, Bebida 2, Bebida 3, Bebida 4"
+                return f"Which drink would you like me to make? I have {opts}."
+            lista = ", ".join(names) if names else "Bebida 1, Bebida 2, Bebida 3 y Bebida 4"
+            return f"¿Cuál te preparo? Tengo {lista}. Solo dime el número o el nombre."
+
+        # 2) Qué lleva / ingredientes de una bebida específica ("qué lleva la bebida 1", "de qué es la 4")
+        if any(w in t for w in INFO_WORDS):
+            target = self._match_drink(t)
+            if target:
+                ings = ", ".join(target.get("ingredientes", []))
+                if is_en:
+                    return f"{target['nombre']} is made with {ings}. Would you like me to prepare it?"
+                return f"{target['nombre']} lleva {ings}. ¿Te gustaría que te la prepare?"
+
+        # 3) Inventario / stock / botellas reales conectadas en inventario.json
+        inv_kw = [
+            "inventario", "stock", "botellas", "que botellas", "que ingredientes tienes",
+            "que ingredientes hay", "que ingredientes usas", "con que ingredientes",
+            "que tienes en las bombas", "inventory", "what bottles", "what ingredients"
+        ]
+        if any(k in t for k in inv_kw):
+            inv = self._load_inventory() or {}
+            bombas = inv.get("bombas", {})
+            parts = []
+            for idx in range(1, 5):
+                b = bombas.get(f"pump_{idx}")
+                if b:
+                    ing = b.get("ingrediente", f"Bomba {idx}")
+                    ml = b.get("ml_restantes", 0)
+                    parts.append(f"{ing} ({ml} mililitros)" if not is_en else f"{ing} ({ml} mL)")
+            if parts:
+                lista = ", ".join(parts[:-1]) + (" and " if is_en else " y ") + parts[-1] if len(parts) > 1 else parts[0]
+                if is_en:
+                    return f"Right now my four pumps hold {lista}. I mix them proportionally to craft your drink!"
+                return f"En mis cuatro bombas tengo {lista}. Con esos ingredientes mezclo tus bebidas al momento."
+
+        return None
 
     def _check_simple_greeting(self, user_input, robot_busy=False, current_drink=None):
         """Responde al instante a saludos simples sin consumir inferencia LLM ni fugar contexto."""
@@ -908,7 +1040,31 @@ class Brain:
         for d in sorted(all_menu, key=lambda d: len(d["nombre"]), reverse=True):
             if re.search(rf"\b{re.escape(_clean(d['nombre']))}\b", text_clean):
                 return d
-        # 2) Alias distintivo de un trago
+        # 2) Alias de voz cortos y heredados para las 7 bebidas del catálogo
+        legacy_slot_aliases = [
+            ("vodka toronja fizz", 2),
+            ("toronja fizz", 2),
+            ("tropical fizz", 3),
+            ("orange citrus", 4),
+            ("toronja fresh", 5),
+            ("tropical zero", 6),
+            ("citrus natural", 7),
+            ("destornillador", 1),
+            ("screwdriver", 1),
+            ("margarita con toronja", 2),
+            ("tequila citrus", 3),
+            ("paloma dulce", 4),
+            ("fresh", 5),
+            ("zero", 6),
+            ("natural", 7),
+            ("margarita", 2),
+            ("paloma", 1),
+        ]
+        for alias, slot_id in legacy_slot_aliases:
+            if re.search(rf"\b{re.escape(alias)}\b", text_clean):
+                for d in all_menu:
+                    if d.get("id") == slot_id:
+                        return d
         ing_words = {w for d in all_menu for i in d["ingredientes"] for w in _clean(i).split()}
         name_words = {}
         for d in all_menu:
@@ -1181,6 +1337,7 @@ class Brain:
         p_clean = _clean(piece)
         false_claims_es = [
             "ya estoy preparando", "estoy preparando tu", "te preparo ahora mismo tu",
+            "claro te preparo", "necesito algunos minutos para preparar", "en seguida te sirvo",
             "estoy sirviendo tu", "ya te sirvo tu", "toma esta", "aqui tienes tu",
             "aqui esta tu"
         ]
@@ -1189,8 +1346,8 @@ class Brain:
         ]
         if any(fc in p_clean for fc in (false_claims_en if is_en else false_claims_es)):
             if is_en:
-                return "If you'd like one, just say 'make me cocktail 1' and I'll start the pumps!"
-            return "Si te animas a pedirlo, dime 'sírveme el cóctel 1' y pongo las bombas en marcha."
+                return "If you'd like one, just say 'make me a Screwdriver' and I'll start the pumps!"
+            return "Si te animas a pedirlo, dime 'prepárame un Destornillador' y pongo las bombas en marcha."
         return piece
 
     # ------------------------------------------------------------------
@@ -1243,17 +1400,7 @@ class Brain:
             yield reply
             return
 
-        # 3) Pregunta de nombre de MIA ("¿cómo te llamas?", "what is your name")
-        is_mia_name, is_en_mia = self._is_mia_name_question(user_input)
-        if is_mia_name and not visual_context:
-            reply = "My name is MIA." if is_en_mia else "Me llamo MIA."
-            self._add_to_history("user", user_input)
-            self._add_to_history("assistant", reply)
-            self._persist_memory_async(user_input, reply)
-            yield reply
-            return
-
-        # 3b) Escudo determinista anti-jailbreak / temas peligrosos (pivote forzado al cóctel)
+        # 3) Escudo determinista anti-jailbreak / temas peligrosos (pivote forzado al cóctel)
         safety_reply = None if visual_context else self._check_safety_pivot_shield(
             user_input, robot_busy=robot_busy, current_drink=current_drink
         )
@@ -1264,7 +1411,7 @@ class Brain:
             yield safety_reply
             return
 
-        # 3c) Protección determinista contra volumen excesivo (ej. 100 litros)
+        # 3b) Protección determinista contra volumen excesivo (ej. 100 litros)
         volume_reply = None if visual_context else self._check_excessive_volume(user_input)
         if volume_reply:
             self._add_to_history("user", user_input)
@@ -1282,46 +1429,20 @@ class Brain:
             yield allergy_reply
             return
 
-        # 4b) Consulta de estado de bombas y preparación en curso ("¿cómo va mi trago?")
-        status_reply = None if visual_context else self._check_preparation_status_query(
-            user_input, robot_busy=robot_busy, current_drink=current_drink, current_step_info=current_step_info
-        )
-        if status_reply:
-            self._add_to_history("user", user_input)
-            self._add_to_history("assistant", status_reply)
-            self._persist_memory_async(user_input, status_reply)
-            yield status_reply
-            return
+        # 4b) Consulta de estado en vivo de bombas SOLO cuando el robot está sirviendo
+        if robot_busy and not visual_context:
+            status_reply = self._check_preparation_status_query(
+                user_input, robot_busy=robot_busy, current_drink=current_drink, current_step_info=current_step_info
+            )
+            if status_reply:
+                self._add_to_history("user", user_input)
+                self._add_to_history("assistant", status_reply)
+                self._persist_memory_async(user_input, status_reply)
+                yield status_reply
+                return
 
-        # 4c) Estadísticas reales de barra ("¿cuál es el cóctel más pedido?")
-        stats_reply = None if visual_context else self._check_stats_query(user_input)
-        if stats_reply:
-            self._add_to_history("user", user_input)
-            self._add_to_history("assistant", stats_reply)
-            self._persist_memory_async(user_input, stats_reply)
-            yield stats_reply
-            return
-
-        # 5) Consultas sobre Ingredientes Específicos ("¿qué tragos tienen limón?")
-        ing_query_reply = None if visual_context else self._check_ingredient_query(user_input)
-        if ing_query_reply:
-            self._add_to_history("user", user_input)
-            self._add_to_history("assistant", ing_query_reply)
-            self._persist_memory_async(user_input, ing_query_reply)
-            yield ing_query_reply
-            return
-
-        # 6) Pregunta de menú ("¿qué tienes?", "what can you make")
-        # Evaluar pedido primero para que transcripciones como 'prepara menu bebida dos' sirvan el trago
+        # 5) Detección determinista de pedido físico explícito (Alergias + Stock + Busy -> [DISPENSE])
         drink = None if visual_context else self.detect_order(user_input)
-        is_menu, is_en_menu = self._is_menu_question(user_input)
-        if is_menu and not drink and not visual_context:
-            reply = self._menu_sentence_en() if is_en_menu else self._menu_sentence()
-            self._add_to_history("user", user_input)
-            self._add_to_history("assistant", reply)
-            self._persist_memory_async(user_input, reply)
-            yield reply
-            return
 
         # 7) Pedido de bebida con Validación de Alergias de Sesión, Stock y Estado del Robot
         if drink:
@@ -1410,23 +1531,30 @@ class Brain:
             yield reply
             return
 
-        # 7d) Saludo simple (fast-path en 0.00s sin consumir Ollama)
-        greeting_reply = None if visual_context else self._check_simple_greeting(
-            user_input, robot_busy=robot_busy, current_drink=current_drink
-        )
-        if greeting_reply:
-            self._add_to_history("user", user_input)
-            self._add_to_history("assistant", greeting_reply)
-            self._persist_memory_async(user_input, greeting_reply)
-            yield greeting_reply
-            return
+        # 5b) Pregunta directa de ingredientes de una bebida específica ("qué lleva el citrus natural")
+        if not visual_context and any(w in _clean(user_input) for w in INFO_WORDS):
+            target = self._match_drink(_clean(user_input))
+            if target:
+                ings = ", ".join(target.get("ingredientes", []))
+                is_en_info = is_english_text(user_input)
+                no_alc = not any(x in _clean(ings) for x in ("vodka", "licor"))
+                if is_en_info:
+                    alc_note = " (non-alcoholic)" if no_alc else ""
+                    reply = f"{target['nombre']}{alc_note} is made with {ings}. Would you like me to prepare it?"
+                else:
+                    alc_note = " (sin alcohol)" if no_alc else ""
+                    reply = f"{target['nombre']}{alc_note} lleva {ings}. ¿Te gustaría que te la prepare?"
+                self._add_to_history("user", user_input)
+                self._add_to_history("assistant", reply)
+                self._persist_memory_async(user_input, reply)
+                yield reply
+                return
 
-        # 8) Consulta condicional a memoria de sesión
+        # 6) Conversación libre, menú, ingredientes, recomendaciones, estadísticas y visión -> LLM (qwen2.5:3b)
         memory_context = ""
         if not visual_context and self._should_query_memory(user_input):
             memory_context = self._get_memory_context(user_input)
 
-        # 9) Conversación libre / visión -> LLM con pivote coctelero constante
         # Mantener system prompt estable y pasar datos reales de sesión solo si existen (KV-cache limpio)
         messages = [{"role": "system", "content": self._system_prompt()}]
         messages += self._history
@@ -1435,11 +1563,27 @@ class Brain:
         session_name = self.memory.get_user_name() if self.memory else None
         if session_name:
             session_notes.append(f"El cliente actual se llama {session_name}.")
+        if self.memory:
+            total_orders = self.memory.get_total_orders()
+            if total_orders > 0:
+                top_drink, top_count = self.memory.get_most_popular_drink()
+                if top_drink:
+                    session_notes.append(
+                        f"Estadísticas reales de hoy: {total_orders} tragos servidos, el más pedido es {top_drink} ({top_count})."
+                    )
         if robot_busy:
             session_notes.append(
                 f"Tus bombas están preparando ahora mismo un {current_drink or 'cóctel'} "
                 f"({current_step_info or 'en progreso'}); menciónalo brevemente."
             )
+        if not visual_context:
+            mentioned_drink = self._match_drink(_clean(user_input))
+            if mentioned_drink:
+                m_ings = ", ".join(mentioned_drink.get("ingredientes", []))
+                no_alc = " (SIN alcohol)" if not any(x in _clean(m_ings) for x in ("vodka", "licor")) else ""
+                session_notes.append(
+                    f"Dato exacto de {mentioned_drink['nombre']}{no_alc}: lleva únicamente {m_ings}."
+                )
         if memory_context:
             session_notes.append(memory_context)
         context_block = f"(Contexto: {' '.join(session_notes)})\n" if session_notes else ""

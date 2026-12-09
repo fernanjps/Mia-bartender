@@ -36,6 +36,7 @@ class FirebaseBridge:
         self.last_order_id = None
         self.last_test_id = None
         self.last_calibration_ts = None
+        self._seeded = False
         self._stop_event = threading.Event()
         self._threads = []
         self._offline_logged = False
@@ -107,7 +108,7 @@ class FirebaseBridge:
         try:
             resp = session.get(f"{self.db_url}/dispenser.json", timeout=4.0)
             if resp.status_code != 200:
-                return
+                return False
             data = resp.json() or {}
             order = data.get("order")
             if isinstance(order, dict) and order.get("status") != "pending":
@@ -124,9 +125,13 @@ class FirebaseBridge:
             ):
                 self.publish_calibration(session)
             else:
+                # Nunca sobrescribir config.py local al arrancar/reconectar con una calibración vieja de la nube;
+                # solo aplicar cambios NUEVOS guardados por el usuario después de conectar.
                 self.last_calibration_ts = cal.get("updated_at")
+            self._seeded = True
+            return True
         except Exception:
-            pass
+            return False
 
     @staticmethod
     def _get_local_ip():
@@ -160,6 +165,8 @@ class FirebaseBridge:
 
     def _handle_emergency(self, session):
         print("🛑 [FIREBASE] ¡Parada de emergencia recibida desde App/Web!")
+        if hasattr(self.mia, "clear_order_queue"):
+            self.mia.clear_order_queue()
         robot = self.mia.robot
         robot.emergency_stop()
         if getattr(self.mia, "voice", None):
@@ -212,6 +219,8 @@ class FirebaseBridge:
 
         self.last_order_id = order_id
         robot = self.mia.robot
+        if hasattr(robot, "canonical_drink_name"):
+            drink = robot.canonical_drink_name(drink)
         steps = robot._resolve_steps_for_drink(drink)
         if not drink or not steps:
             print(f"❌ [FIREBASE] Bebida no reconocida: '{drink}'")
@@ -219,33 +228,24 @@ class FirebaseBridge:
             self._update_telemetry(session, "idle", f"Bebida '{drink}' no disponible.")
             return
 
-        if robot.is_busy:
-            print(f"⚠️ [FIREBASE] Robot ocupado, orden '{drink}' rechazada.")
-            self._patch(session, "/dispenser/order.json", {"status": "error", "drink": drink, "id": order_id})
-            self._update_telemetry(session, "busy", f"Robot ocupado preparando {robot.current_drink or 'otra bebida'}")
-            return
-
         print(f"\n🍹 [FIREBASE] ¡Orden recibida desde App/Web!: '{drink}' (ID: {order_id})")
-        self._patch(session, "/dispenser/order.json", {"status": "preparing", "drink": drink, "id": order_id})
-        self._update_telemetry(session, "busy", f"Iniciando preparación de {drink}...")
-        self.mia.set_state("preparing_drink", drink)
-        if getattr(self.mia, "voice", None):
-            self.mia.voice.speak_async(f"Pedido recibido desde la app. Preparando tu {drink}.")
 
-        def _run_order():
+        def on_step(idx, total, _trago):
+            step_session = requests.Session()
+            try:
+                self._update_telemetry(
+                    step_session,
+                    "busy",
+                    f"Sirviendo {drink}: paso {idx} de {total}...",
+                    step=idx,
+                    total_steps=total,
+                )
+            finally:
+                step_session.close()
+
+        def on_complete(success, _drink_name):
             worker_session = requests.Session()
             try:
-                def on_step(idx, total, _trago):
-                    self._update_telemetry(
-                        worker_session,
-                        "busy",
-                        f"Sirviendo {drink}: paso {idx} de {total}...",
-                        step=idx,
-                        total_steps=total,
-                    )
-
-                success = robot.execute_dispense({"trago": drink, "steps": steps}, on_step_completed=on_step)
-
                 if success:
                     self._patch(
                         worker_session,
@@ -261,18 +261,37 @@ class FirebaseBridge:
                     if self.socketio and getattr(self.mia, "brain", None):
                         self.socketio.emit("menu_update", {"drinks": self.mia.brain.get_menu(only_available=False)})
                     if getattr(self.mia, "voice", None):
-                        self.mia.voice.speak_async(f"Tu {drink} está lista. ¡Que la disfrutes!")
+                        self.mia.voice.speak_async(f"Aquí tienes tu {drink}. No digo el nombre porque después se emocionan.")
                 else:
                     self._patch(worker_session, "/dispenser/order.json", {"status": "error", "drink": drink, "id": order_id})
                     self._update_telemetry(worker_session, "idle", f"Preparación de {drink} detenida o con error.")
                     if getattr(self.mia, "voice", None):
                         self.mia.voice.speak_async(f"Se detuvo la preparación de tu {drink}.")
-
-                self.mia.set_state("idle")
             finally:
                 worker_session.close()
 
-        threading.Thread(target=_run_order, daemon=True, name="Firebase-Order").start()
+        ok, q_status = self.mia.enqueue_dispense(
+            {"trago": drink, "steps": steps},
+            source="firebase",
+            on_step=on_step,
+            on_complete=on_complete,
+        )
+        if not ok:
+            self._patch(session, "/dispenser/order.json", {"status": "error", "drink": drink, "id": order_id})
+            self._update_telemetry(session, "busy", "Cola de pedidos llena, intenta en unos segundos.")
+            return
+
+        if q_status == "queued":
+            self._patch(session, "/dispenser/order.json", {"status": "queued", "drink": drink, "id": order_id})
+            self._update_telemetry(session, "busy", f"En cola: esperando turno para {drink}...")
+            if getattr(self.mia, "voice", None):
+                self.mia.voice.speak_async(f"Pedido recibido desde la app. Dejé tu {drink} en cola.")
+        else:
+            self._patch(session, "/dispenser/order.json", {"status": "preparing", "drink": drink, "id": order_id})
+            self._update_telemetry(session, "busy", f"Iniciando preparación de {drink}...")
+            self.mia.set_state("preparing_drink", drink)
+            if getattr(self.mia, "voice", None):
+                self.mia.voice.speak_async(f"Pedido recibido desde la app. Preparando tu {drink}.")
 
     def _handle_dispenser_data(self, session, data):
         if not isinstance(data, dict):
@@ -287,7 +306,12 @@ class FirebaseBridge:
             cal_ts = cal.get("updated_at")
             if cal.get("source") != "pi" and cal_ts and cal_ts != self.last_calibration_ts:
                 robot = getattr(self.mia, "robot", None)
-                if robot and getattr(robot, "is_busy", False):
+                remote_rev = cal.get("revision")
+                curr_rev = getattr(robot, "calibration_revision", 1) if robot else 1
+                if remote_rev is not None and int(remote_rev) < int(curr_rev):
+                    self.last_calibration_ts = cal_ts
+                    print(f"⚠️ [FIREBASE] Calibración remota obsoleta ignorada (rev {remote_rev} < {curr_rev}).")
+                elif robot and getattr(robot, "is_busy", False):
                     # Aplazar hasta que termine la bebida actual para no cambiar tiempos a mitad de receta
                     pass
                 elif robot and hasattr(robot, "apply_calibration"):
@@ -306,11 +330,24 @@ class FirebaseBridge:
 
     def _poll_worker(self):
         session = requests.Session()
-        self._seed_initial_ids(session)
-        self._update_telemetry(session, "idle", "Robot listo en espera de órdenes")
+        if self._seed_initial_ids(session):
+            self._update_telemetry(session, "idle", "Robot listo en espera de órdenes")
 
         while not self._stop_event.is_set():
             try:
+                if not self._seeded:
+                    if self._seed_initial_ids(session):
+                        if self._offline_logged:
+                            print("✅ [FIREBASE] Conexión con la nube restablecida (calibración local preservada).")
+                            self._offline_logged = False
+                        self._update_telemetry(session, "idle", "Robot listo en espera de órdenes")
+                    else:
+                        if not self._offline_logged:
+                            print("⚠️ [FIREBASE] Sin conexión con Firebase, continuando en modo local/offline...")
+                            self._offline_logged = True
+                        self._stop_event.wait(4.0)
+                        continue
+
                 resp = session.get(f"{self.db_url}/dispenser.json", timeout=4.0)
                 if resp.status_code == 200:
                     if self._offline_logged:
@@ -321,6 +358,8 @@ class FirebaseBridge:
                 if not self._offline_logged:
                     print("⚠️ [FIREBASE] Sin conexión con Firebase, continuando en modo local/offline...")
                     self._offline_logged = True
+                self._stop_event.wait(4.0)
+                continue
             except Exception as e:
                 print(f"⚠️ [FIREBASE] Excepción en ciclo de escucha: {e}")
 
